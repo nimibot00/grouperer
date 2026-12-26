@@ -1,0 +1,20 @@
+{
+  "name": "grouperer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Grouperer - a 1-4 player 2.5D co-op action roguelike for the browser.",
+  "type": "module",
+  "packageManager": "pnpm@10.29.2",
+  "engines": {
+    "node": ">=26.15.1 <27",
+    "pnpm": ">=10.29.2 <11"
+  },
+  "scripts": {
+    "build": "tsc -b tsconfig.json",
+    "typecheck": "tsc -b tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.12",
+    "typescript": "7.1.2"
+  }
+}
