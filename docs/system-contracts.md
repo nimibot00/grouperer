@@ -466,6 +466,7 @@ type RoomSnapshot = {
   run?: { seed: string; currentNodeId: string | null; clearedNodeIds: string[]; boons: Array<{ id: BoonId; tier: number }>; roomsCleared: number; elapsedMs: number };
   map?: { nodes: Array<{ id: string; layer: number; type: RoomType; name: string; x: number; eliteKind?: EliteKind }>; edges: Array<[string, string]>; reachable: string[]; current: string | null };
   roomMeta?: { nodeId: string; type: RoomType; title: string; roomPhase: "intro"|"active"|"cleared"|"failed"; objectiveText: string; playerCount: number };
+  roomScene?: { archetype: "open"|"grove"|"twin_lanes"|"ring"; halfW: number; halfD: number; staticCircles: Array<{ x: number; z: number; r: number; kind: "pillar"|"hearth"|"obelisk"|"brazier" }>; portals: Array<{ x: number; z: number }>; playerSpawns: Array<{ x: number; z: number }>; bossSpawn?: { x: number; z: number }; objectiveKind: "attack"|"defend"|"puzzle_rune"|"puzzle_ember"|"elite"|"boss" };
   vote?: { id: string; kind: "map"|"reward"; options: VoteOption[]; votes: Record<string,string>; yourVote: string | null; deadlineMs: number; connectedCount: number };
   singleOption?: { nodeId: string; deadlineMs: number };
   results?: Results;                         // C3 §5
@@ -473,6 +474,8 @@ type RoomSnapshot = {
 };
 type VoteOption = { id: string; label: string; sublabel?: string; icon?: string; description?: string; rarity?: "common"|"rare"|"cursed"; tierBefore?: number; tierAfter?: number };
 ```
+
+- `roomScene` is the client's render-only view of the generated room layout (bounds, static circles/props, portals, spawn points, optional boss spawn, objective kind). It is sent with `roomMeta` when a room is entered and remains available during the room; it contains no encounter packs, AI data, yield tables, or other server-only content. The renderer draws static geometry from `roomScene` and dynamic state (players, enemies, projectiles, pads, sockets, embers, Hearth HP/timer, telegraphs) from `game:frame`.
 
 - **`game:frame`** (volatile, 20 Hz while room runner is live, one per player per tick) — compact JSON arrays, rounded; `epoch`, `tick`, `ack` (last input seq applied), room phase (`intro/active/cleared/failed`), objective state, players, enemies (incl. elites/boss), projectiles. Exact tuple fields live in `packages/protocol/src/frame.ts`; the contract fixes:
   - Every frame is a complete snapshot; one lost/volatile-dropped frame is healed by the next.
