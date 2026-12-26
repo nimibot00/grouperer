@@ -74,6 +74,8 @@ export const INTERNAL_EVENT_CODE: Readonly<Record<GameEvent["type"], GameEventCo
     orb_blocked: "orb_blocked",
     orb_hit_hearth: "orb_hit_hearth",
     orb_hit_world: "orb_hit_world",
+    downed: "downed",
+    revive_complete: "revive_complete",
     kill: "kill",
   });
 

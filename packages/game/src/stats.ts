@@ -53,6 +53,18 @@ export function creditEvent(stats: PlayerStatsBook, team: TeamStats, event: Game
       }
       break;
     }
+    case "downed": {
+      const player = stats[event.playerId];
+      if (player) player.downs += 1;
+      team.downs += 1;
+      break;
+    }
+    case "revive_complete": {
+      const reviver = stats[event.reviverId];
+      if (reviver) reviver.revives += 1;
+      team.revives += 1;
+      break;
+    }
     case "kill": {
       const player = stats[event.killerId];
       if (player) player.kills += 1;

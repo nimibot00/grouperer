@@ -139,6 +139,19 @@ export type GameEvent =
       readonly z: number;
     }
   | {
+      readonly type: "downed";
+      readonly playerId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "revive_complete";
+      readonly reviverId: number;
+      readonly targetId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
       readonly type: "kill";
       readonly killerId: number;
       readonly enemyId: number;
