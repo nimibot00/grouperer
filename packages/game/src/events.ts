@@ -34,6 +34,35 @@ export type GameEvent =
       readonly z: number;
     }
   | {
+      readonly type: "beam";
+      readonly shooterId: number;
+      readonly beamIndex: number;
+      readonly fromX: number;
+      readonly fromZ: number;
+      readonly toX: number;
+      readonly toZ: number;
+      readonly hits: readonly {
+        readonly enemyId: number;
+        readonly x: number;
+        readonly z: number;
+      }[];
+      readonly allyHits: readonly {
+        readonly targetId: number;
+        readonly x: number;
+        readonly z: number;
+      }[];
+      readonly blocked: boolean;
+    }
+  | {
+      readonly type: "hit";
+      readonly shooterId: number;
+      readonly targetId: number;
+      readonly damage: number;
+      readonly source: "beam" | "ally_beam";
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
       readonly type: "kill";
       readonly killerId: number;
       readonly enemyId: number;

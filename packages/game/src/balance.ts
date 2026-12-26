@@ -30,6 +30,14 @@ export const LAUNCH_PLAYER_KNOCKBACK_SPEED = 4;
 export const MAX_LAUNCHED_ENEMIES = 12;
 export const ALLY_BEAM_DAMAGE_PCT = 0.5;
 
+export const BASE_BEAM_DAMAGE = 14;
+export const BASE_BEAM_RANGE = 11;
+export const BASE_BEAM_WIDTH = 0.35;
+export const BASE_BEAM_HALF_WIDTH = 0.175;
+export const TWIN_WICK_STEP_DEG = 5;
+export const NANNY_T1_MAX_PERP = 4;
+export const NANNY_T1_MAX_BEND_DEG = 35;
+
 export interface ActorStats {
   readonly radius: number;
   readonly baseMass: number;
