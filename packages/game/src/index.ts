@@ -21,6 +21,7 @@ export * from "./content/modifiers.js";
 export * from "./content/puzzle.js";
 export * from "./content/rooms.js";
 export * from "./events.js";
+export * from "./generators/encounter.js";
 export * from "./generators/map.js";
 export * from "./generators/map-fallbacks.js";
 export * from "./generators/names.js";
