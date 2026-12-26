@@ -53,6 +53,9 @@ export interface PlayerStepResult {
   hitStatic: boolean;
   movedX: number;
   movedZ: number;
+  /** Displacement requested before static correction (use for speed-cap invariants). */
+  intendedX: number;
+  intendedZ: number;
   /** Actual displacement / DT after static correction. */
   speed: number;
 }
@@ -171,6 +174,8 @@ export function stepPlayer(
     next.x += moveUnit.x * speed * DT;
     next.z += moveUnit.z * speed * DT;
   }
+  const intendedX = next.x - oldX;
+  const intendedZ = next.z - oldZ;
 
   const resolved = resolveStatic(next.x, next.z, PLAYER_RADIUS, geometry);
   next.x = resolved.x;
@@ -188,6 +193,8 @@ export function stepPlayer(
     hitStatic: resolved.hit,
     movedX,
     movedZ,
+    intendedX,
+    intendedZ,
     speed: Math.hypot(movedX, movedZ) / DT,
   };
 }
