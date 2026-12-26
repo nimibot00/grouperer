@@ -25,3 +25,6 @@ export * from "./physics/collision.js";
 export * from "./physics/shove.js";
 export * from "./rng.js";
 export * from "./stats.js";
+export * from "./testkit/clock.js";
+export * from "./testkit/hash.js";
+export * from "./testkit/scheduler.js";
