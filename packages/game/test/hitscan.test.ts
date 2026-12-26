@@ -548,7 +548,7 @@ describe("Sibling Rivalry ally beams", () => {
 
   it("applies Doorstop to braced allies", () => {
     const result = fire([player(1, 0, 0), player(2, 3, 0, { braceTicks: 8 }), enemy(100, 6, 0)], {
-      modifiers: { ...sibling, doorstopTier: 1 },
+      modifiers: { ...sibling, bracedDamageTakenMult: 0.8 },
     });
     // 14 -> ally 7 -> Doorstop 1 (x0.8) = 5.6 -> 6.
     expect(result.actors.find((a) => a.id === 2)?.hp).toBe(94);
