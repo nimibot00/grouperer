@@ -11,10 +11,25 @@
   },
   "scripts": {
     "build": "tsc -b tsconfig.json",
-    "typecheck": "tsc -b tsconfig.json && tsc --noEmit -p apps/web/tsconfig.json"
+    "check": "biome check .",
+    "dev": "pnpm -r --parallel --if-present run dev",
+    "format": "biome format --write .",
+    "format:check": "biome format .",
+    "lint": "biome lint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:game": "vitest run packages/game",
+    "test:gen": "vitest run packages/game/test/generators --passWithNoTests",
+    "test:sim": "vitest run packages/sim",
+    "test:watch": "vitest",
+    "typecheck": "tsc -b tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p apps/web/tsconfig.json",
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.12",
     "@types/node": "26.6.12",
-    "typescript": "7.1.2"
+    "@vitest/coverage-v8": "5.1.2",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
   }
 }
