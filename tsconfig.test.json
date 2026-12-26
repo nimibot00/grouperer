@@ -9,5 +9,5 @@
     "sourceMap": false,
     "types": ["node"]
   },
-  "include": ["packages/*/test/**/*.ts", "apps/*/test/**/*.ts", "vitest.config.ts"]
+  "include": ["packages/*/test/**/*.ts", "apps/*/test/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
 }
