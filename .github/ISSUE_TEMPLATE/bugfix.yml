@@ -1,0 +1,109 @@
+name: Bugfix
+description: A reproducible defect (B-nnn). A failing regression test is required.
+title: "[B-000] "
+labels: ["type: bugfix"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not use this form for planned work; planned work is a Feature. A bugfix PR is not done until the regression test is committed with the fix.
+  - type: input
+    id: bug-id
+    attributes:
+      label: Bugfix ID
+      description: Use the next unused B-nnn, or the ID from docs/backlog.md if seeded.
+      placeholder: B-004
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - "P0 - Blocker (cannot play / data or security loss)"
+        - "P1 - High (core loop or security control broken)"
+        - "P2 - Normal (visible defect with workaround)"
+        - "P3 - Low (polish / edge case)"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - protocol
+        - sim
+        - game
+        - server
+        - web
+        - e2e
+        - security
+        - tooling
+        - docs
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Build, commit, seed / room / player count
+      placeholder: "main @ abc1234; seed GRP-K7M2QX; 4 players; Edge 143"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Numbered steps, with any fixed seed or deterministic test input.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include logs, frame/event captures, screenshots, or failing test names. Never paste cookies or tokens.
+    validations:
+      required: true
+  - type: textarea
+    id: regression
+    attributes:
+      label: Regression test to add
+      description: Name the layer and test (e.g., game collision property, server integration, Playwright spec).
+      placeholder: "Test: packages/game/test/... — fails on main, passes with fix."
+    validations:
+      required: true
+  - type: dropdown
+    id: contracts
+    attributes:
+      label: Related contract section
+      options:
+        - "C1 - Physics & collisions"
+        - "C2 - Input, aim & netcode"
+        - "C3 - Run, phases, votes & lifecycle"
+        - "C4 - Boons & TeamModifiers"
+        - "C5 - Procedural generation"
+        - "C6 - Content & balance"
+        - "C7 - Protocol & errors"
+        - "C8 - Tests, bots & clocks"
+        - "C9 - UX, HUD & mobile"
+        - "PLAN security baseline"
+        - "Other / unsure"
+    validations:
+      required: true
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed cookies, tokens, and personal data from logs and screenshots.
+          required: true
+        - label: I searched existing issues and this is not a duplicate.
+          required: true

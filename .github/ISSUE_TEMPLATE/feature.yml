@@ -1,0 +1,99 @@
+name: Feature
+description: A planned feature task from docs/backlog.md (F-nnn)
+title: "[F-000] "
+labels: ["type: feature"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use the backlog entry for this feature as the starting point. One feature = one short-lived branch = one PR.
+  - type: input
+    id: backlog-id
+    attributes:
+      label: Backlog ID
+      placeholder: F-012
+    validations:
+      required: true
+  - type: dropdown
+    id: milestone
+    attributes:
+      label: Milestone
+      options:
+        - "M0 - Foundations"
+        - "M1a - Core combat"
+        - "M1b - Roguelike layer"
+        - "M2 - Realtime server"
+        - "M3 - 3D web client"
+        - "M4 - Hardening & release"
+        - "Post-v0.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - docs
+        - tooling
+        - protocol
+        - sim
+        - game
+        - server
+        - web
+        - e2e
+        - security
+    validations:
+      required: true
+  - type: dropdown
+    id: size
+    attributes:
+      label: Size
+      options:
+        - "S (half day or less)"
+        - "M (about one day)"
+        - "L (one to two days)"
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What and why
+      description: One short paragraph. Link to the backlog row and contract sections.
+      placeholder: "Implements F-012 from docs/backlog.md. Refs: docs/system-contracts.md C1/C2."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Copy or refine the "Done when" column. Each item must be verifiable.
+      placeholder: |
+        - [ ] ...
+        - [ ] Tests added/updated
+    validations:
+      required: true
+  - type: input
+    id: contracts
+    attributes:
+      label: Contract references
+      placeholder: "docs/system-contracts.md C1, C2; PLAN.md §3.2"
+    validations:
+      required: true
+  - type: textarea
+    id: dependencies
+    attributes:
+      label: Dependencies, risks and out-of-scope notes
+      placeholder: "Depends on F-010. Out of scope: ..."
+  - type: checkboxes
+    id: readiness
+    attributes:
+      label: Readiness
+      options:
+        - label: I have read AGENTS.md and the referenced contract sections.
+          required: true
+        - label: Tests are planned (unit / property / integration / E2E as applicable).
+          required: true
+        - label: Security and authority implications have been considered.
+          required: true
+        - label: Docs/ADRs will be updated if behavior or interfaces change.
+          required: true
