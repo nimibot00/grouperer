@@ -58,6 +58,7 @@ Commitlint config is in `commitlint.config.mjs`; test a message locally with `pn
 - [`PLAN.md`](./PLAN.md), [`docs/system-contracts.md`](./docs/system-contracts.md) and [`docs/generators.md`](./docs/generators.md) are normative. If your change alters behavior or interfaces, update the relevant contract in the same PR.
 - Structural changes (tick model, protocol shape, security limits, formulas/caps, run structure, dependencies) need an ADR addition/amendment in `docs/adr/` before or with the change.
 - Tuning starting balance values in `balance.ts`/content modules is normal and does not need an ADR, but update docs if a published table changes.
+- No magic gameplay numbers in rule code: read values from `packages/game/src/balance.ts` and the typed `packages/game/src/content/` registry (enemies, elites, boss, Hearth, puzzles, rooms, boons, event codes); new values get a typed config entry with a matching registry test.
 - Keep `AGENTS.md` accurate when commands, paths, or invariants change.
 
 ## Definition of Done

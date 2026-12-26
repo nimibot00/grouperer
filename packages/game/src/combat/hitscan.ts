@@ -357,7 +357,10 @@ export function resolveVolley(params: VolleyParams): VolleyResult {
           rawDamage: damage,
           source: "ally_beam",
           allyBeamDamagePct: modifiers.allyBeamDamagePct,
-          doorstopTier: modifiers.doorstopTier,
+          doorstopTier: Math.max(
+            0,
+            Math.min(2, Math.round((1 - modifiers.bracedDamageTakenMult) / 0.2)),
+          ),
         });
         map.set(result.target.id, result.target);
         if (result.outcome.applied <= 0) continue;

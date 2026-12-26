@@ -41,10 +41,37 @@ export const NANNY_T1_MAX_BEND_DEG = 35;
 export const MAX_ACTIVE_ENEMIES = 40;
 export const MAX_ENEMY_PROJECTILES = 64;
 export const MAX_EVENTS_PER_TICK = 128;
+export const MAX_PUZZLE_HARASSMENT_ENEMIES = 6;
+export const MAX_PLAYERS = 4;
 export const HEARTH_HP = 180;
 export const HEARTH_RADIUS = 1.1;
 export const OBELISK_RADIUS = 0.9;
 export const BRAZIER_RADIUS = 0.9;
+
+// Player/lifecycle base values (C2, C3, C4, C6).
+export const BASE_PLAYER_HP = 100;
+export const BASE_PLAYER_MOVE_SPEED = 5.2;
+export const BASE_FIRE_INTERVAL = 0.3;
+export const BASE_REVIVE_TIME_SEC = 2.5;
+export const BASE_REVIVE_TIME_TICKS = 50;
+export const BASE_ROOM_CLEAR_HEAL_PCT = 0.1;
+export const BLEEDOUT_TICKS = 500;
+export const REVIVE_RADIUS = 2.2;
+export const REVIVE_ANCHOR_RADIUS = 0.4;
+export const REVIVE_RECHANNEL_LOCK_TICKS = 6;
+export const EMBER_PICKUP_RADIUS = 1.4;
+export const EMBER_DEPOSIT_RADIUS = 1.6;
+export const EMBER_ROLL_DISTANCE = 2.5;
+export const EMBER_ROLL_TICKS = 7;
+export const EMBER_ROLL_SPEED = EMBER_ROLL_DISTANCE / (EMBER_ROLL_TICKS * 0.05);
+export const EMBER_PICKUP_LOCK_TICKS = 12;
+export const RUNE_PAD_RADIUS = 0.9;
+export const RUNE_PAD_OCCUPANCY_TICKS = 12;
+export const ROOM_INTRO_TICKS = 40;
+export const ROOM_CLEARED_TICKS = 24;
+export const ROOM_FAILED_TICKS = 24;
+export const SPAWN_TELEGRAPH_TICKS = 24;
+export const ATTACK_WAVE_BEAT_TICKS = 30;
 
 export interface ActorStats {
   readonly radius: number;

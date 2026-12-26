@@ -22,7 +22,6 @@ export interface TeamModifiers {
   readonly reviveTimeMult: number;
   readonly reviveHpPct: number;
   readonly beanDinner: boolean;
-  readonly doorstopTier: 0 | 1 | 2;
 }
 
 /** Neutral modifiers with no boons owned. */
@@ -46,7 +45,6 @@ export const NEUTRAL_TEAM_MODIFIERS: Readonly<TeamModifiers> = Object.freeze({
   reviveTimeMult: 1,
   reviveHpPct: 0.5,
   beanDinner: false,
-  doorstopTier: 0 as const,
 });
 
 /** Modifiers subset consumed by the lantern hitscan volley. */
@@ -60,5 +58,5 @@ export type BeamModifiers = Pick<
   | "nannyTier"
   | "friendlyFireEnabled"
   | "allyBeamDamagePct"
-  | "doorstopTier"
+  | "bracedDamageTakenMult"
 >;
