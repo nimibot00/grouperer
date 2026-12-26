@@ -63,6 +63,8 @@ Legend: **Size** is S (≤ half day), M (~1 day), L (1–2 days). Refs point to 
 | **F-006** | ADRs 0001–0006 | M | Six ADRs in `docs/adr/` (stack, netcode/hitscan/collisions, roguelike generation/boons, sessions/in-memory, security baseline, zero-asset/testing/CI) match locked contracts. | PLAN §7.3 |
 | **F-007** | Agent & contributor docs | M | `AGENTS.md` (≤160 lines, commands/map/invariants/recipes pointers), `README.md` (pitch, quickstart, scripts, docs links), `CONTRIBUTING.md` (branch/commit/PR flow) exist and commands are accurate. | PLAN §7.3–7.4 |
 
+**M0 complete (2026-12-26):** F-001–F-007 merged via PRs [#58](https://github.com/nimibot00/grouperer/pull/58)–[#63](https://github.com/nimibot00/grouperer/pull/63); CI (`Quality` + `Commit messages`) and ruleset `protect-main` are active. Next: M1a, starting with F-010 (#7).
+
 ### M1a — Core combat
 
 | ID | Feature | Size | Done when | Refs |
@@ -174,15 +176,15 @@ Every `B-nnn` issue must include: **severity** (P0 blocker / P1 high / P2 normal
 
 ---
 
-## 4. Work order (M0 now)
+## 4. Work order (M1a next)
 
-The 57 feature issues (F-002–F-060) are open on GitHub, grouped by milestone; issue numbers are in §5. Work proceeds in this order:
+The 57 feature issues (F-002–F-060) were opened on GitHub, grouped by milestone; issue numbers are in §5. **M0 (#1–#6) is complete and closed.** Work proceeds in this order:
 
 1. Bugfix issues are opened immediately for any observed defect (the `B-nnn` risk list is seeded, not pre-opened).
-2. **M0:** **F-002** workspace (#1) → **F-003** tooling (#2) → **F-004** commit hygiene (#3) → **F-005** CI (#4) → **F-006** ADRs (#5) → **F-007** agent docs (#6).
-3. **M1a:** **F-010** protocol (#7), **F-011** PRNG (#8), **F-012/F-013** sim (#9–#10), **F-014–F-018** physics/hitscan/AI/content (#11–#15), **F-019/F-020** harness/bots (#16–#17). Then build the **G-1 two-player sandbox** gate before starting M1b content.
+2. **M1a:** **F-010** protocol (#7), **F-011** PRNG (#8), **F-012/F-013** sim (#9–#10), **F-014–F-018** physics/hitscan/AI/content (#11–#15), **F-019/F-020** harness/bots (#16–#17). Then build the **G-1 two-player sandbox** gate before starting M1b content.
+3. **M1b** starts after G-1 passes (or its findings are resolved as B-nnn issues).
 
-Status as of 2026-12-26: **F-001 done**; code/issues/plan/contracts pushed to `main`; GitHub labels, milestones, and issues F-002–F-060 created.
+Status as of 2026-12-26: **M0 complete** (F-001–F-007; PRs #58–#63). Active milestone: **M1a**; next issue **F-010 (#7)**.
 
 ---
 
