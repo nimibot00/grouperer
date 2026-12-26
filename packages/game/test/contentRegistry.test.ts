@@ -76,6 +76,7 @@ describe("event code registry", () => {
       [
         "beam",
         "bonk",
+        "downed",
         "hearth_damage",
         "hit",
         "kill",
@@ -87,6 +88,7 @@ describe("event code registry", () => {
         "orb_hit_world",
         "orb_spawn",
         "pinball_hit",
+        "revive_complete",
         "shove",
         "slam_impact",
         "slam_telegraph",
