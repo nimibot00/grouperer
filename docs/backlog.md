@@ -16,14 +16,14 @@
 - **One task = one branch = one pull request = one merge.** PR title follows Conventional Commits and ends with `Closes #<issue>`; squash/rebase merge keeps `main` linear.
 - **Issue title format:** `[F-012] Shared sim: movement, aiming, dash, static collision` or `[B-004] Fire cadence wrong after Hot Hands / refocus`.
 - **Branches are short-lived.** Rebase on `main`; never rewrite `main`; never force-push shared branches.
-- **Only open GitHub issues for the active milestone plus bugfixes.** Later-milestone features stay in this backlog until their milestone starts, so the issue tracker stays actionable.
+- **Feature issues are mirrored on GitHub** with `type: feature`, area labels, and their milestone (created 2026-12-26; map in §5). Work is pulled one active milestone at a time. **Bugfix issues are opened only when a defect is observed** (the seeded B-list is a risk register, not 20 open defects; use the Bugfix issue form).
 - **DoD for every task:** acceptance criteria below + `PLAN.md` §7.5 (tests, security/authority check, docs/ADRs updated when behavior changes, `pnpm verify` green, conventional atomic commit).
 - **Security-sensitive tasks** (marked `SEC`) also need their `SEC-*` test mapped in `docs/security.md` before merge.
 - **No bugfix hidden in a feature:** if a feature task uncovers a defect, open a `B-nnn` issue, land the regression test, and fix it in a `fix:` commit/PR (it may be stacked immediately before or after the feature PR).
 
-### Labels to create on GitHub
+### Labels on GitHub
 
-`type: feature`, `type: bugfix` · areas: `area: docs`, `area: tooling`, `area: protocol`, `area: sim`, `area: game`, `area: server`, `area: web`, `area: e2e`, `area: security` · priorities: `priority: high`, `priority: normal`, `priority: low` · gates: `gate: fun-check`, `gate: release`.
+Created 2026-12-26: `type: feature`, `type: bugfix` · areas: `area: docs`, `area: tooling`, `area: protocol`, `area: sim`, `area: game`, `area: server`, `area: web`, `area: e2e`, `area: security` · priorities: `priority: high`, `priority: normal`, `priority: low` · gates: `gate: fun-check`, `gate: release`. Milestones M0–M4 are also created on GitHub.
 
 ### Milestones
 
@@ -174,12 +174,25 @@ Every `B-nnn` issue must include: **severity** (P0 blocker / P1 high / P2 normal
 
 ---
 
-## 4. Suggested issue creation order (M0 now)
+## 4. Work order (M0 now)
 
-When GitHub Issues are enabled for this milestone, open in this order:
+The 57 feature issues (F-002–F-060) are open on GitHub, grouped by milestone; issue numbers are in §5. Work proceeds in this order:
 
-1. Bugfix templates are ready for any defect found immediately (no seeded `B-nnn` issue should be opened until a failure is observed).
-2. **F-002** workspace → **F-003** tooling → **F-004** commit hygiene → **F-005** CI → **F-006** ADRs → **F-007** agent docs.
-3. Then M1a starts with **F-010** protocol, **F-011** PRNG, **F-012/F-013** sim, **F-014–F-016** physics/hitscan, **F-019/F-020** harness/bots; the first cross-cutting gate is **G-1**.
+1. Bugfix issues are opened immediately for any observed defect (the `B-nnn` risk list is seeded, not pre-opened).
+2. **M0:** **F-002** workspace (#1) → **F-003** tooling (#2) → **F-004** commit hygiene (#3) → **F-005** CI (#4) → **F-006** ADRs (#5) → **F-007** agent docs (#6).
+3. **M1a:** **F-010** protocol (#7), **F-011** PRNG (#8), **F-012/F-013** sim (#9–#10), **F-014–F-018** physics/hitscan/AI/content (#11–#15), **F-019/F-020** harness/bots (#16–#17). Then build the **G-1 two-player sandbox** gate before starting M1b content.
 
-Status as of 2026-12-26: **F-001 done**; backlog and issue templates committed; GitHub remote configured.
+Status as of 2026-12-26: **F-001 done**; code/issues/plan/contracts pushed to `main`; GitHub labels, milestones, and issues F-002–F-060 created.
+
+---
+
+## 5. GitHub issue map (created 2026-12-26)
+
+- **M0 - Foundations:** F-002 #1 · F-003 #2 · F-004 #3 · F-005 #4 · F-006 #5 · F-007 #6
+- **M1a - Core combat:** F-010 #7 · F-011 #8 · F-012 #9 · F-013 #10 · F-014 #11 · F-015 #12 · F-016 #13 · F-017 #14 · F-018 #15 · F-019 #16 · F-020 #17
+- **M1b - Roguelike layer:** F-021 #18 · F-022 #19 · F-023 #20 · F-024 #21 · F-025 #22 · F-026 #23 · F-027 #24 · F-028 #25 · F-029 #26 · F-030 #27 · F-031 #28 · F-032 #29
+- **M2 - Realtime server:** F-033 #30 · F-034 #31 · F-035 #32 · F-036 #33 · F-037 #34 · F-038 #35 · F-039 #36 · F-040 #37 · F-041 #38
+- **M3 - 3D web client:** F-042 #39 · F-043 #40 · F-044 #41 · F-045 #42 · F-046 #43 · F-047 #44 · F-048 #45 · F-049 #46 · F-050 #47 · F-051 #48 · F-052 #49 · F-053 #50 · F-054 #51
+- **M4 - Hardening & release:** F-055 #52 · F-056 #53 · F-057 #54 · F-058 #55 · F-059 #56 · F-060 #57
+
+F-001 is complete and has no open issue. Bugfix issues use the Bugfix form and receive the next free B-nnn ID when filed.
