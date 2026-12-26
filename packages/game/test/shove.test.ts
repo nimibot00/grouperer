@@ -165,7 +165,7 @@ describe("applyDashShoves", () => {
     ).toBe(true);
   });
 
-  it("deals full damage but no push or launch to Big Roller", () => {
+  it("deals fixed 6 damage with no push or launch to Big Roller", () => {
     const result = applyDashShoves(
       [player(1, 0, 0), enemy(100, "big_roller", 1.5, 0)],
       [activeDashTest(1, 1, 1, 0)],
@@ -173,7 +173,7 @@ describe("applyDashShoves", () => {
     );
     const roller = result.actors.find((a) => a.id === 100);
     expect(roller).toMatchObject({
-      hp: 450,
+      hp: 454,
       kbX: 0,
       kbZ: 0,
       launchedBy: null,
@@ -184,13 +184,21 @@ describe("applyDashShoves", () => {
         type: "shove",
         playerId: 1,
         enemyId: 100,
-        damage: 10,
+        damage: 6,
         speed: 0,
         launched: false,
         x: 1.5,
         z: 0,
       },
     ]);
+
+    // Shoulder Pads damage multiplier does not change fixed heavy/roller shove damage.
+    const boosted = applyDashShoves(
+      [player(1, 0, 0), enemy(101, "big_roller", 1.5, 0)],
+      [{ playerId: 1, dashId: 1, dirX: 1, dirZ: 0, shoveDamageMult: 1.5 }],
+      new Set(),
+    );
+    expect(boosted.actors.find((a) => a.id === 101)?.hp).toBe(454);
   });
 
   it("caps concurrent launched enemies at 12", () => {

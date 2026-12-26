@@ -104,7 +104,8 @@ export function applyDashShoves(
 
       const immovable = SHOVE_IMMOVABLE.has(enemy.kind);
       const roller = enemy.kind === "big_roller";
-      const rawDamage = (immovable ? HEAVY_SHOVE_DAMAGE : SHOVE_BASE_DAMAGE) * damageMult;
+      // Big Bully, The Long Night, and Big Roller take fixed heavy shove damage (C6).
+      const rawDamage = immovable || roller ? HEAVY_SHOVE_DAMAGE : SHOVE_BASE_DAMAGE * damageMult;
       const damageResult = applyDamage(enemy, { rawDamage, source: "enemy" });
       let updated = damageResult.target;
       let speed = 0;
