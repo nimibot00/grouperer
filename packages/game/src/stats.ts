@@ -45,6 +45,14 @@ export function creditEvent(stats: PlayerStatsBook, team: TeamStats, event: Game
       team.pinballHits += 1;
       break;
     }
+    case "hit": {
+      // damageDealt tracks damage dealt to enemies (ally-beam friendly fire is not a score).
+      if (event.source === "beam") {
+        const player = stats[event.shooterId];
+        if (player) player.damageDealt += event.damage;
+      }
+      break;
+    }
     case "kill": {
       const player = stats[event.killerId];
       if (player) player.kills += 1;
