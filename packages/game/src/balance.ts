@@ -38,6 +38,14 @@ export const TWIN_WICK_STEP_DEG = 5;
 export const NANNY_T1_MAX_PERP = 4;
 export const NANNY_T1_MAX_BEND_DEG = 35;
 
+export const MAX_ACTIVE_ENEMIES = 40;
+export const MAX_ENEMY_PROJECTILES = 64;
+export const MAX_EVENTS_PER_TICK = 128;
+export const HEARTH_HP = 180;
+export const HEARTH_RADIUS = 1.1;
+export const OBELISK_RADIUS = 0.9;
+export const BRAZIER_RADIUS = 0.9;
+
 export interface ActorStats {
   readonly radius: number;
   readonly baseMass: number;

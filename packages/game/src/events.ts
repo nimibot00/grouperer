@@ -63,6 +63,82 @@ export type GameEvent =
       readonly z: number;
     }
   | {
+      readonly type: "melee_hit";
+      readonly enemyId: number;
+      readonly targetId: number;
+      readonly damage: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "slam_telegraph";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly radius: number;
+      readonly endTick: number;
+    }
+  | {
+      readonly type: "slam_impact";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly radius: number;
+      readonly playerIds: readonly number[];
+      readonly hearthHit: boolean;
+    }
+  | {
+      readonly type: "hearth_damage";
+      readonly amount: number;
+      readonly hp: number;
+      readonly x: number;
+      readonly z: number;
+      readonly source: "gloomling" | "skitter" | "bulwark" | "orb";
+    }
+  | {
+      readonly type: "orb_spawn";
+      readonly projectileId: number;
+      readonly ownerId: number;
+      readonly kind: "spitter" | "roller" | "boss";
+      readonly x: number;
+      readonly z: number;
+      readonly vx: number;
+      readonly vz: number;
+      readonly ttlTicks: number;
+    }
+  | {
+      readonly type: "orb_hit_player";
+      readonly projectileId: number;
+      readonly ownerId: number;
+      readonly targetId: number;
+      readonly damage: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "orb_blocked";
+      readonly projectileId: number;
+      readonly ownerId: number;
+      readonly targetId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "orb_hit_hearth";
+      readonly projectileId: number;
+      readonly ownerId: number;
+      readonly damage: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "orb_hit_world";
+      readonly projectileId: number;
+      readonly ownerId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
       readonly type: "kill";
       readonly killerId: number;
       readonly enemyId: number;
