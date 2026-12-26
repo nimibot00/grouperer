@@ -22,6 +22,7 @@ export const SHOVE_MASS_DIVISOR = 4;
 export const SHOVE_LAUNCH_THRESHOLD = 5;
 export const HEAVY_SHOVE_DAMAGE = 6;
 export const LAUNCH_MAX_TICKS = 24;
+export const LAUNCH_MIN_SPEED = 1;
 export const LAUNCH_MAX_HITS = 2;
 export const LAUNCH_HIT_DAMAGE = 8;
 export const LAUNCH_SELF_DAMAGE = 3;
