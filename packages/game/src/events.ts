@@ -174,6 +174,47 @@ export type GameEvent =
   | { readonly type: "rune_error"; readonly padIndex: number; readonly glyph: GlyphId }
   | { readonly type: "rune_solved"; readonly padsLit: number }
   | {
+      readonly type: "ember_pickup";
+      readonly emberId: number;
+      readonly playerId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "ember_drop";
+      readonly emberId: number;
+      readonly playerId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly dirX: number;
+      readonly dirZ: number;
+    }
+  | {
+      readonly type: "ember_roll";
+      readonly emberId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly dirX: number;
+      readonly dirZ: number;
+      readonly distance: number;
+    }
+  | {
+      readonly type: "ember_deposit";
+      readonly emberId: number;
+      readonly socketId: number;
+      readonly playerId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "ember_wrong_socket";
+      readonly emberId: number;
+      readonly socketId: number;
+      readonly playerId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
       readonly type: "revive_complete";
       readonly reviverId: number;
       readonly targetId: number;

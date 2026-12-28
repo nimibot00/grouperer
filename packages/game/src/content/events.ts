@@ -85,6 +85,11 @@ export const INTERNAL_EVENT_CODE: Readonly<Record<GameEvent["type"], GameEventCo
     rune_pad_complete: "rune_pad_complete",
     rune_error: "rune_error",
     rune_solved: "rune_solved",
+    ember_pickup: "ember_pickup",
+    ember_drop: "ember_drop",
+    ember_roll: "ember_roll",
+    ember_deposit: "ember_deposit",
+    ember_wrong_socket: "ember_wrong_socket",
     revive_complete: "revive_complete",
     kill: "kill",
   });

@@ -2,7 +2,7 @@ import type { StaticGeometry } from "@grouperer/sim";
 import { PLAYER_RADIUS, resolveStatic } from "@grouperer/sim";
 import type { ActorStatus, CombatActor } from "../actors.js";
 import { createCombatActor } from "../actors.js";
-import { BASE_PLAYER_HP, BLEEDOUT_TICKS } from "../balance.js";
+import { BASE_PLAYER_HP, BLEEDOUT_TICKS, EMBER_START_RIM_RADIUS } from "../balance.js";
 import { createEnemyHistory } from "../combat/history.js";
 import type { OwnedBoons } from "../content/boons.js";
 import { computeTeamModifiers } from "../content/boons.js";
@@ -16,11 +16,12 @@ import type { LayoutSpec, PuzzleSpec } from "../generators/roomTypes.js";
 import { createHearth } from "../hearth.js";
 import { createPlayerStatsBook, createTeamStatsBook } from "../stats.js";
 import {
+  type EmberRoomState,
   MAX_ROOM_ACTIVE_TICKS,
+  type PuzzleRoomState,
   type RoomPlayerState,
   type RoomScriptType,
   type RoomState,
-  type RuneRoomState,
 } from "./types.js";
 
 export interface RoomPlayerInit {
@@ -65,7 +66,8 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
   if (
     options.roomType !== "attack" &&
     options.roomType !== "defend" &&
-    options.roomType !== "puzzle_rune"
+    options.roomType !== "puzzle_rune" &&
+    options.roomType !== "puzzle_ember"
   ) {
     throw new RangeError(`unsupported room script type ${String(options.roomType)}`);
   }
@@ -89,13 +91,17 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
   if (options.roomType === "defend" && options.encounter.kind !== "defend") {
     throw new RangeError("defend room requires a defend encounter");
   }
-  if (options.roomType === "puzzle_rune" && options.encounter.kind !== "puzzle_harass") {
-    throw new RangeError("puzzle rune room requires a puzzle_harass encounter");
+  if (
+    (options.roomType === "puzzle_rune" || options.roomType === "puzzle_ember") &&
+    options.encounter.kind !== "puzzle_harass"
+  ) {
+    throw new RangeError(`${options.roomType} room requires a puzzle_harass encounter`);
   }
-  if (options.roomType === "puzzle_rune") {
-    if (options.puzzle?.kind !== "rune") {
-      throw new RangeError("puzzle rune room requires a rune puzzle spec");
-    }
+  if (options.roomType === "puzzle_rune" && options.puzzle?.kind !== "rune") {
+    throw new RangeError("puzzle rune room requires a rune puzzle spec");
+  }
+  if (options.roomType === "puzzle_ember" && options.puzzle?.kind !== "ember") {
+    throw new RangeError("puzzle ember room requires an ember puzzle spec");
   }
   const maxActiveTicks = options.maxActiveTicks ?? MAX_ROOM_ACTIVE_TICKS;
   if (!Number.isInteger(maxActiveTicks) || maxActiveTicks < 0) {
@@ -174,7 +180,7 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
   const encounter: AttackEncounterSpec | DefendEncounterSpec | PuzzleHarassEncounterSpec =
     options.encounter.kind === "attack" ? options.encounter : options.encounter;
 
-  let puzzle: RuneRoomState | null = null;
+  let puzzle: PuzzleRoomState | null = null;
   if (options.roomType === "puzzle_rune" && options.puzzle?.kind === "rune") {
     puzzle = {
       kind: "rune",
@@ -193,6 +199,48 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
       activeIndex: 0,
       solved: false,
     };
+  } else if (options.roomType === "puzzle_ember" && options.puzzle?.kind === "ember") {
+    const brazier = Object.freeze({
+      x: options.puzzle.brazier.x,
+      z: options.puzzle.brazier.z,
+    });
+    const emberCount = Math.max(1, options.puzzle.embers.length);
+    const emberPuzzle: EmberRoomState = {
+      kind: "ember",
+      brazier,
+      sockets: Object.freeze(
+        options.puzzle.sockets.map((socket) =>
+          Object.freeze({
+            id: socket.id,
+            x: socket.x,
+            z: socket.z,
+            glyph: socket.glyph,
+            delivered: false,
+          }),
+        ),
+      ),
+      // Embers start resting on the brazier rim (deterministic angles) so they are
+      // reachable around the solid brazier collider.
+      embers: Object.freeze(
+        options.puzzle.embers.map((ember, index) => {
+          const angle = -Math.PI / 2 + (index * Math.PI * 2) / emberCount;
+          return Object.freeze({
+            id: ember.id,
+            socketId: ember.socketId,
+            glyph: ember.glyph,
+            x: brazier.x + Math.cos(angle) * EMBER_START_RIM_RADIUS,
+            z: brazier.z + Math.sin(angle) * EMBER_START_RIM_RADIUS,
+            carrierId: null,
+            pickupLockTicks: 0,
+            rollTicksRemaining: 0,
+            rollDirX: 0,
+            rollDirZ: 1,
+          });
+        }),
+      ),
+      solved: false,
+    };
+    puzzle = emberPuzzle;
   }
 
   return {

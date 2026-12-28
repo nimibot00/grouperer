@@ -65,6 +65,7 @@ export const EMBER_ROLL_DISTANCE = 2.5;
 export const EMBER_ROLL_TICKS = 7;
 export const EMBER_ROLL_SPEED = EMBER_ROLL_DISTANCE / (EMBER_ROLL_TICKS * 0.05);
 export const EMBER_PICKUP_LOCK_TICKS = 12;
+export const EMBER_START_RIM_RADIUS = 0.55;
 export const RUNE_PAD_RADIUS = 0.9;
 export const RUNE_PAD_OCCUPANCY_TICKS = 12;
 export const ROOM_INTRO_TICKS = 40;

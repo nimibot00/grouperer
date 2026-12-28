@@ -17,7 +17,7 @@ import { packSize } from "../generators/encounter.js";
 import type { LayoutSpec } from "../generators/roomTypes.js";
 import type { HearthState } from "../hearth.js";
 
-export type RoomScriptType = "attack" | "defend" | "puzzle_rune";
+export type RoomScriptType = "attack" | "defend" | "puzzle_rune" | "puzzle_ember";
 export type RoomPhase = "intro" | "active" | "cleared" | "failed";
 export type RoomFailureReason = "wipe" | "hearth_destroyed" | "time_cap";
 
@@ -36,6 +36,38 @@ export interface RuneRoomState {
   readonly activeIndex: number;
   readonly solved: boolean;
 }
+
+export interface EmberSocketRuntime {
+  readonly id: number;
+  readonly x: number;
+  readonly z: number;
+  readonly glyph: GlyphId;
+  readonly delivered: boolean;
+}
+
+export interface EmberRuntime {
+  readonly id: number;
+  readonly socketId: number;
+  readonly glyph: GlyphId;
+  readonly x: number;
+  readonly z: number;
+  /** Player id carrying this ember, or null when free/rolling. */
+  readonly carrierId: number | null;
+  readonly pickupLockTicks: number;
+  readonly rollTicksRemaining: number;
+  readonly rollDirX: number;
+  readonly rollDirZ: number;
+}
+
+export interface EmberRoomState {
+  readonly kind: "ember";
+  readonly brazier: { readonly x: number; readonly z: number };
+  readonly sockets: readonly EmberSocketRuntime[];
+  readonly embers: readonly EmberRuntime[];
+  readonly solved: boolean;
+}
+
+export type PuzzleRoomState = RuneRoomState | EmberRoomState;
 
 export interface ReviveAnchor {
   readonly targetId: number;
@@ -105,7 +137,7 @@ export interface RoomState {
   readonly defendTimerTicks: number;
   readonly defendBatchCursor: number;
   readonly puzzleBatchCursor: number;
-  readonly puzzle: RuneRoomState | null;
+  readonly puzzle: PuzzleRoomState | null;
 
   readonly pendingSpawns: readonly PendingSpawn[];
   readonly waveIndex: number;
@@ -158,6 +190,27 @@ export type RoomObjective =
         readonly lit: boolean;
         readonly occupancyTicks: number;
       }[];
+    }
+  | {
+      readonly kind: "ember";
+      readonly solved: boolean;
+      readonly sockets: readonly {
+        readonly id: number;
+        readonly x: number;
+        readonly z: number;
+        readonly glyph: GlyphId;
+        readonly delivered: boolean;
+      }[];
+      readonly embers: readonly {
+        readonly id: number;
+        readonly x: number;
+        readonly z: number;
+        readonly carrierId: number;
+        readonly socketId: number;
+        readonly glyph: GlyphId;
+        readonly pickupLockTicks: number;
+        readonly rollTicksRemaining: number;
+      }[];
     };
 
 export const MAX_ROOM_ACTIVE_TICKS = 45 * 60 * 20; // 45 min backstop at 20 Hz
@@ -195,7 +248,10 @@ export function pendingEnemyCount(state: RoomState): number {
       const batch = state.encounter.batches[i];
       if (batch) pending += packSize(batch.enemies);
     }
-  } else if (state.roomType === "puzzle_rune" && state.encounter.kind === "puzzle_harass") {
+  } else if (
+    (state.roomType === "puzzle_rune" || state.roomType === "puzzle_ember") &&
+    state.encounter.kind === "puzzle_harass"
+  ) {
     for (let i = state.puzzleBatchCursor; i < state.encounter.batches.length; i += 1) {
       const batch = state.encounter.batches[i];
       if (batch) pending += packSize(batch.enemies);
@@ -215,14 +271,38 @@ export function getRoomObjective(state: RoomState): RoomObjective {
       waveBeatTicksRemaining: state.waveBeatRemaining,
     };
   }
-  if (state.roomType === "puzzle_rune") {
+  if (state.roomType === "puzzle_ember" && state.puzzle?.kind === "ember") {
+    const puzzle = state.puzzle;
+    return {
+      kind: "ember",
+      solved: puzzle.solved,
+      sockets: puzzle.sockets.map((socket) => ({
+        id: socket.id,
+        x: socket.x,
+        z: socket.z,
+        glyph: socket.glyph,
+        delivered: socket.delivered,
+      })),
+      embers: puzzle.embers.map((ember) => ({
+        id: ember.id,
+        x: ember.x,
+        z: ember.z,
+        carrierId: ember.carrierId ?? -1,
+        socketId: ember.socketId,
+        glyph: ember.glyph,
+        pickupLockTicks: ember.pickupLockTicks,
+        rollTicksRemaining: ember.rollTicksRemaining,
+      })),
+    };
+  }
+  if (state.roomType === "puzzle_rune" && state.puzzle?.kind === "rune") {
     const puzzle = state.puzzle;
     return {
       kind: "rune",
-      seq: puzzle?.sequence ?? [],
-      activeIndex: puzzle?.activeIndex ?? 0,
-      solved: puzzle?.solved ?? false,
-      pads: (puzzle?.pads ?? []).map((pad) => ({
+      seq: puzzle.sequence,
+      activeIndex: puzzle.activeIndex,
+      solved: puzzle.solved,
+      pads: puzzle.pads.map((pad) => ({
         x: pad.x,
         z: pad.z,
         glyph: pad.glyph,
