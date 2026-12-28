@@ -3,19 +3,31 @@ import {
   applyRunCommand,
   buildRoomSnapshot,
   createRun,
+  frameTickForRoom,
+  type GameEvent,
   type RunCommand,
   type RunState,
+  tickRunRoom,
 } from "@grouperer/game";
-import type { ClientCommand, ProtocolError, RoomSnapshot } from "@grouperer/protocol";
-import { errorPayload } from "@grouperer/protocol";
+import type { ClientCommand, InputFrame, ProtocolError, RoomSnapshot } from "@grouperer/protocol";
+import { errorPayload, parseInputFrameHot } from "@grouperer/protocol";
 import type { FastifyBaseLogger } from "fastify";
 import { SERVER_LIMITS } from "../config/limits.js";
 import type { ServerClock } from "../util/clock.js";
+import { PlayerInputQueue } from "./inputQueue.js";
 import { generateUniqueRoomCode } from "./roomCodes.js";
+import { RoomRunner } from "./roomRunner.js";
+
+interface InputState {
+  readonly queue: PlayerInputQueue;
+  epoch: number;
+}
 
 export interface RoomRecord {
   readonly code: string;
   run: RunState;
+  runner: RoomRunner | null;
+  readonly inputs: Map<string, InputState>;
 }
 
 export type RoomCommandOutcome =
@@ -32,8 +44,25 @@ export type RoomCommandOutcome =
 export interface RoomChangeEvent {
   readonly room: RoomRecord;
   readonly previousRun: RunState;
-  readonly source: "command" | "sweep";
+  readonly source: "command" | "sweep" | "tick";
 }
+
+export interface RoomTickEvent {
+  readonly events: readonly GameEvent[];
+  readonly epoch: number;
+  readonly tick: number;
+  /** Actor id -> last applied input seq for this tick. */
+  readonly acks: Readonly<Record<number, number>>;
+  readonly previousRun: RunState;
+  readonly run: RunState;
+}
+
+export type InputSubmissionResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: "not_in_room" | "invalid" | "inactive" | "stale" | "future" | "overflow";
+    };
 
 export interface RoomServiceOptions {
   readonly clock: ServerClock;
@@ -47,11 +76,12 @@ function fail(code: Parameters<typeof errorPayload>[0], message?: string): RoomC
   return { ok: false, error: errorPayload(code, message) };
 }
 
-/** In-memory rooms keyed by 6-char codes; wraps the pure RunState engine (F-034). */
+/** In-memory rooms keyed by 6-char codes; wraps the pure RunState engine (F-034/035). */
 export class RoomService {
   private readonly rooms = new Map<string, RoomRecord>();
   private readonly sessionRooms = new Map<string, string>();
-  private readonly listeners = new Set<(event: RoomChangeEvent) => void>();
+  private readonly changeListeners = new Set<(event: RoomChangeEvent) => void>();
+  private readonly tickListeners = new Set<(room: RoomRecord, event: RoomTickEvent) => void>();
   private readonly clock: ServerClock;
   private readonly log: RoomServiceOptions["log"];
   private readonly maxActiveRooms: number;
@@ -93,8 +123,13 @@ export class RoomService {
   }
 
   subscribe(listener: (event: RoomChangeEvent) => void): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    this.changeListeners.add(listener);
+    return () => this.changeListeners.delete(listener);
+  }
+
+  subscribeTick(listener: (room: RoomRecord, event: RoomTickEvent) => void): () => void {
+    this.tickListeners.add(listener);
+    return () => this.tickListeners.delete(listener);
   }
 
   snapshotFor(sessionId: string): RoomSnapshot | null {
@@ -104,6 +139,11 @@ export class RoomService {
       serverNow: this.clock.now(),
       viewerId: sessionId,
     });
+  }
+
+  inputAckFor(sessionId: string): number {
+    const room = this.getRoomForSession(sessionId);
+    return room?.inputs.get(sessionId)?.queue.ack ?? -1;
   }
 
   /** Execute a parsed client command on behalf of a session. */
@@ -138,10 +178,30 @@ export class RoomService {
     }
   }
 
+  /** Queue a validated input intent for the player's next active tick. */
+  submitInput(sessionId: string, raw: unknown): InputSubmissionResult {
+    const room = this.getRoomForSession(sessionId);
+    if (room === undefined) return { ok: false, reason: "not_in_room" };
+    if (room.run.phase !== "room") return { ok: false, reason: "inactive" };
+    const roomState = room.run.currentRoom?.roomState;
+    if (roomState === undefined || roomState.phase !== "active") {
+      return { ok: false, reason: "inactive" };
+    }
+    const player = room.run.players.find((candidate) => candidate.id === sessionId);
+    if (player === undefined || !player.connected) return { ok: false, reason: "not_in_room" };
+    const frame = parseInputFrameHot(raw);
+    if (frame === null) return { ok: false, reason: "invalid" };
+    const state = this.inputStateFor(room, sessionId);
+    const offered = state.queue.offer(frame);
+    if (offered !== "queued") return { ok: false, reason: offered };
+    return { ok: true };
+  }
+
   createRoom(sessionId: string, rawName: string): RoomCommandOutcome {
     if (this.sessionRooms.has(sessionId)) return fail("ALREADY_IN_ROOM");
-    if (this.rooms.size >= this.maxActiveRooms)
+    if (this.rooms.size >= this.maxActiveRooms) {
       return fail("INVALID_STATE", "Room capacity reached.");
+    }
     const code = this.generateCode((candidate) => this.rooms.has(candidate));
     const nowMs = this.clock.now();
     const base = createRun({ roomCode: code, nowMs });
@@ -151,10 +211,15 @@ export class RoomService {
       nowMs,
     );
     if (!joined.ok) return { ok: false, error: joined.error };
-    const room: RoomRecord = { code, run: joined.state };
+    const room: RoomRecord = {
+      code,
+      run: joined.state,
+      runner: null,
+      inputs: new Map(),
+    };
     this.rooms.set(code, room);
     this.sessionRooms.set(sessionId, code);
-    this.emitChanged(room, base, "command");
+    this.afterRoomChange(room, base, "command");
     return { ok: true, room };
   }
 
@@ -172,7 +237,7 @@ export class RoomService {
     if (!result.ok) return { ok: false, error: result.error };
     room.run = result.state;
     this.sessionRooms.set(sessionId, code);
-    this.emitChanged(room, previous, "command");
+    this.afterRoomChange(room, previous, "command");
     return { ok: true, room };
   }
 
@@ -188,8 +253,7 @@ export class RoomService {
     if (!result.ok) return { ok: false, error: result.error };
     room.run = result.state;
     this.sessionRooms.delete(sessionId);
-    this.cleanupRoomIfClosed(room);
-    if (this.rooms.has(room.code)) this.emitChanged(room, previous, "command");
+    this.afterRoomChange(room, previous, "command");
     return { ok: true, room, removedSessionId: sessionId };
   }
 
@@ -209,7 +273,7 @@ export class RoomService {
     if (!result.ok) return { ok: false, error: result.error };
     room.run = result.state;
     this.sessionRooms.delete(targetSessionId);
-    this.emitChanged(room, previous, "command");
+    this.afterRoomChange(room, previous, "command");
     return { ok: true, room, removedSessionId: targetSessionId, noticeTo: targetSessionId };
   }
 
@@ -232,7 +296,7 @@ export class RoomService {
       );
       if (result.ok) {
         room.run = result.state;
-        this.emitChanged(room, previous, "command");
+        this.afterRoomChange(room, previous, "command");
       }
       return room;
     }
@@ -242,13 +306,15 @@ export class RoomService {
       inputEpoch: previous.inputEpoch + 1,
       version: previous.version + 1,
     };
-    this.emitChanged(room, previous, "command");
+    this.afterRoomChange(room, previous, "command");
     return room;
   }
 
   disconnectSession(sessionId: string): RoomRecord | null {
     const room = this.getRoomForSession(sessionId);
     if (room === undefined) return null;
+    const state = room.inputs.get(sessionId);
+    if (state !== undefined) state.queue.reset();
     const previous = room.run;
     const result = applyRunCommand(
       previous,
@@ -258,7 +324,7 @@ export class RoomService {
     if (!result.ok) return room;
     if (result.state !== previous) {
       room.run = result.state;
-      this.emitChanged(room, previous, "command");
+      this.afterRoomChange(room, previous, "command");
     }
     return room;
   }
@@ -270,19 +336,25 @@ export class RoomService {
       const next = advanceRunClock(previous, nowMs);
       if (next !== previous) {
         room.run = next;
-        this.syncMembership(room);
-        this.emitChanged(room, previous, "sweep");
+        this.afterRoomChange(room, previous, "sweep");
+      } else {
+        this.cleanupRoomIfClosed(room);
       }
-      this.cleanupRoomIfClosed(room);
     }
   }
 
   dispose(): void {
+    for (const room of this.rooms.values()) {
+      this.stopRunner(room);
+    }
+    this.rooms.clear();
+    this.sessionRooms.clear();
+    this.changeListeners.clear();
+    this.tickListeners.clear();
     if (this.sweepTimer !== null) {
       this.clock.clearInterval(this.sweepTimer);
       this.sweepTimer = null;
     }
-    this.listeners.clear();
   }
 
   private runForMember(sessionId: string, runCommand: RunCommand): RoomCommandOutcome {
@@ -292,10 +364,27 @@ export class RoomService {
     const result = applyRunCommand(previous, runCommand, this.clock.now());
     if (!result.ok) return { ok: false, error: result.error };
     room.run = result.state;
-    this.syncMembership(room);
-    this.cleanupRoomIfClosed(room);
-    if (this.rooms.has(room.code)) this.emitChanged(room, previous, "command");
+    this.afterRoomChange(room, previous, "command");
     return { ok: true, room };
+  }
+
+  private afterRoomChange(
+    room: RoomRecord,
+    previousRun: RunState,
+    source: RoomChangeEvent["source"],
+  ): void {
+    this.syncMembership(room);
+    this.syncInputsForRoom(room);
+    if (room.run.phase === "room" && room.run.currentRoom !== null) {
+      if (room.runner === null) this.startRunner(room);
+    } else {
+      this.stopRunner(room);
+    }
+    if (room.run.closed || room.run.expired) {
+      this.cleanupRoomIfClosed(room);
+      return;
+    }
+    this.emitChanged(room, previousRun, source);
   }
 
   private syncMembership(room: RoomRecord): void {
@@ -310,8 +399,160 @@ export class RoomService {
     }
   }
 
+  private syncInputsForRoom(room: RoomRecord): void {
+    const epoch = room.run.inputEpoch;
+    const playerIds = new Set(room.run.players.map((player) => player.id));
+    for (const sessionId of [...room.inputs.keys()]) {
+      if (!playerIds.has(sessionId)) room.inputs.delete(sessionId);
+    }
+    for (const player of room.run.players) {
+      let state = room.inputs.get(player.id);
+      if (state === undefined) {
+        state = { queue: new PlayerInputQueue(), epoch };
+        room.inputs.set(player.id, state);
+      } else if (state.epoch !== epoch) {
+        state.queue.reset();
+        state.epoch = epoch;
+      }
+    }
+  }
+
+  private inputStateFor(room: RoomRecord, sessionId: string): InputState {
+    let state = room.inputs.get(sessionId);
+    const epoch = room.run.inputEpoch;
+    if (state === undefined) {
+      state = { queue: new PlayerInputQueue(), epoch };
+      room.inputs.set(sessionId, state);
+    } else if (state.epoch !== epoch) {
+      state.queue.reset();
+      state.epoch = epoch;
+    }
+    return state;
+  }
+
+  private startRunner(room: RoomRecord): void {
+    if (room.runner !== null) return;
+    const runner = new RoomRunner({
+      clock: this.clock,
+      onTick: () => {
+        this.tickRoom(room);
+      },
+      onCatchupDropped: (droppedMs, droppedTicks) => {
+        this.log?.warn(
+          { event: "runner_catchup_dropped", roomCode: room.code, droppedMs, droppedTicks },
+          "room runner dropped catch-up ticks",
+        );
+      },
+    });
+    room.runner = runner;
+    runner.start();
+  }
+
+  private stopRunner(room: RoomRecord): void {
+    if (room.runner === null) return;
+    room.runner.stop();
+    room.runner = null;
+  }
+
+  private tickRoom(room: RoomRecord): void {
+    if (!this.rooms.has(room.code)) {
+      this.stopRunner(room);
+      return;
+    }
+    const previousRun = room.run;
+    if (
+      previousRun.closed ||
+      previousRun.expired ||
+      previousRun.phase !== "room" ||
+      previousRun.currentRoom === null
+    ) {
+      this.stopRunner(room);
+      return;
+    }
+    const prevRoom = previousRun.currentRoom.roomState;
+    this.syncInputsForRoom(room);
+
+    const inputs = new Map<number, InputFrame>();
+    if (prevRoom.phase === "active") {
+      for (const player of previousRun.players) {
+        if (!player.connected) continue;
+        const state = room.inputs.get(player.id);
+        if (state === undefined) continue;
+        const frame = state.queue.next();
+        if (frame !== null) inputs.set(player.actorId, frame);
+      }
+    }
+
+    let step: ReturnType<typeof tickRunRoom>;
+    try {
+      step = tickRunRoom(previousRun, inputs, this.clock.now());
+    } catch (error) {
+      this.log?.error(
+        {
+          event: "tick_error",
+          roomCode: room.code,
+          tick: previousRun.currentRoom.roomState.tick,
+          error: String(error),
+        },
+        "room tick failed",
+      );
+      this.stopRunner(room);
+      return;
+    }
+
+    let nextRun = step.state;
+    const nextRoom = nextRun.currentRoom?.roomState ?? null;
+    const enteredActive =
+      prevRoom.phase === "intro" && nextRoom?.phase === "active" && nextRun.phase === "room";
+    if (enteredActive) {
+      nextRun = { ...nextRun, inputEpoch: nextRun.inputEpoch + 1, version: nextRun.version + 1 };
+    }
+    room.run = nextRun;
+    this.syncInputsForRoom(room);
+
+    const acks: Record<number, number> = {};
+    for (const player of nextRun.players) {
+      acks[player.actorId] = room.inputs.get(player.id)?.queue.ack ?? -1;
+    }
+    const tickEvent: RoomTickEvent = {
+      events: step.events,
+      epoch: nextRun.inputEpoch,
+      tick: nextRoom !== null ? frameTickForRoom(nextRoom) : 0,
+      acks,
+      previousRun,
+      run: nextRun,
+    };
+    for (const listener of this.tickListeners) {
+      try {
+        listener(room, tickEvent);
+      } catch (error) {
+        this.log?.error(
+          { event: "tick_listener_error", roomCode: room.code, error: String(error) },
+          "tick listener failed",
+        );
+      }
+    }
+
+    const ended = nextRun.phase !== "room" || nextRun.currentRoom === null;
+    if (ended) {
+      this.stopRunner(room);
+      this.syncMembership(room);
+      if (nextRun.closed || nextRun.expired) {
+        this.cleanupRoomIfClosed(room);
+      } else if (this.rooms.has(room.code)) {
+        this.emitChanged(room, previousRun, "tick");
+      }
+      return;
+    }
+    if (nextRoom !== null && nextRoom.phase !== prevRoom.phase) {
+      this.emitChanged(room, previousRun, "tick");
+    }
+  }
+
   private cleanupRoomIfClosed(room: RoomRecord): void {
     if (!room.run.closed && !room.run.expired) return;
+    this.stopRunner(room);
+    room.inputs.clear();
     this.rooms.delete(room.code);
     for (const [sessionId, code] of [...this.sessionRooms]) {
       if (code === room.code) this.sessionRooms.delete(sessionId);
@@ -324,7 +565,7 @@ export class RoomService {
     previousRun: RunState,
     source: RoomChangeEvent["source"],
   ): void {
-    for (const listener of this.listeners) {
+    for (const listener of this.changeListeners) {
       try {
         listener({ room, previousRun, source });
       } catch (error) {
