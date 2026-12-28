@@ -42,6 +42,14 @@ function socketSessionData(socket: Socket): SessionSocketData {
   return socket.data as SessionSocketData;
 }
 
+export function getSocketSessionId(socket: Socket): string | undefined {
+  return socketSessionData(socket).sessionId;
+}
+
+export function wasSocketReplaced(socket: Socket): boolean {
+  return socketSessionData(socket).replaced === true;
+}
+
 /**
  * Session-authenticated Socket.IO gateway middleware (C7 §1, SEC-AUTH-01, SEC-CSWSH-01).
  * Origin is checked first, then the HttpOnly session cookie is resolved to a hashed server

@@ -9,7 +9,13 @@ import {
   type RunState,
   tickRunRoom,
 } from "@grouperer/game";
-import type { ClientCommand, InputFrame, ProtocolError, RoomSnapshot } from "@grouperer/protocol";
+import type {
+  ClientCommand,
+  InputFrame,
+  Notice,
+  ProtocolError,
+  RoomSnapshot,
+} from "@grouperer/protocol";
 import { errorPayload, parseInputFrameHot } from "@grouperer/protocol";
 import type { FastifyBaseLogger } from "fastify";
 import { SERVER_LIMITS } from "../config/limits.js";
@@ -41,10 +47,16 @@ export type RoomCommandOutcome =
     }
   | { readonly ok: false; readonly error: ProtocolError };
 
+export interface RoomNotice extends Notice {
+  /** When set, only this session receives the notice while current members get a plain snapshot. */
+  readonly toSessionId?: string;
+}
+
 export interface RoomChangeEvent {
   readonly room: RoomRecord;
   readonly previousRun: RunState;
   readonly source: "command" | "sweep" | "tick";
+  readonly notice?: RoomNotice;
 }
 
 export interface RoomTickEvent {
@@ -144,6 +156,11 @@ export class RoomService {
   inputAckFor(sessionId: string): number {
     const room = this.getRoomForSession(sessionId);
     return room?.inputs.get(sessionId)?.queue.ack ?? -1;
+  }
+
+  pendingInputCount(sessionId: string): number {
+    const room = this.getRoomForSession(sessionId);
+    return room?.inputs.get(sessionId)?.queue.queueLength ?? 0;
   }
 
   /** Execute a parsed client command on behalf of a session. */
@@ -273,7 +290,11 @@ export class RoomService {
     if (!result.ok) return { ok: false, error: result.error };
     room.run = result.state;
     this.sessionRooms.delete(targetSessionId);
-    this.afterRoomChange(room, previous, "command");
+    this.afterRoomChange(room, previous, "command", {
+      code: "kicked",
+      message: "You were removed from the room.",
+      toSessionId: targetSessionId,
+    });
     return { ok: true, room, removedSessionId: targetSessionId, noticeTo: targetSessionId };
   }
 
@@ -364,7 +385,14 @@ export class RoomService {
     const result = applyRunCommand(previous, runCommand, this.clock.now());
     if (!result.ok) return { ok: false, error: result.error };
     room.run = result.state;
-    this.afterRoomChange(room, previous, "command");
+    this.afterRoomChange(
+      room,
+      previous,
+      "command",
+      runCommand.type === "run:abandon"
+        ? { code: "abandoned", message: "Run abandoned. Back to the lobby." }
+        : undefined,
+    );
     return { ok: true, room };
   }
 
@@ -372,6 +400,7 @@ export class RoomService {
     room: RoomRecord,
     previousRun: RunState,
     source: RoomChangeEvent["source"],
+    notice?: RoomNotice,
   ): void {
     this.syncMembership(room);
     this.syncInputsForRoom(room);
@@ -384,7 +413,7 @@ export class RoomService {
       this.cleanupRoomIfClosed(room);
       return;
     }
-    this.emitChanged(room, previousRun, source);
+    this.emitChanged(room, previousRun, source, notice);
   }
 
   private syncMembership(room: RoomRecord): void {
@@ -564,10 +593,13 @@ export class RoomService {
     room: RoomRecord,
     previousRun: RunState,
     source: RoomChangeEvent["source"],
+    notice?: RoomNotice,
   ): void {
+    const event: RoomChangeEvent =
+      notice === undefined ? { room, previousRun, source } : { room, previousRun, source, notice };
     for (const listener of this.changeListeners) {
       try {
-        listener({ room, previousRun, source });
+        listener(event);
       } catch (error) {
         this.log?.error(
           { event: "room_listener_error", roomCode: room.code, error: String(error) },
