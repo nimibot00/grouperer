@@ -167,12 +167,21 @@ export function hasLineOfSight(
   bx: number,
   bz: number,
   geometry: StaticGeometry,
+  ignoreCircleCenter?: { readonly x: number; readonly z: number },
 ): boolean {
   const dx = bx - ax;
   const dz = bz - az;
   const a = dx * dx + dz * dz;
   if (a <= 1e-18) return true;
   for (const circle of geometry.circles) {
+    // The Hearth is itself a solid static circle; target LOS ignores the target prop's own circle.
+    if (
+      ignoreCircleCenter !== undefined &&
+      Math.abs(circle.x - ignoreCircleCenter.x) <= 1e-9 &&
+      Math.abs(circle.z - ignoreCircleCenter.z) <= 1e-9
+    ) {
+      continue;
+    }
     const fx = ax - circle.x;
     const fz = az - circle.z;
     const c = fx * fx + fz * fz - circle.r * circle.r;
@@ -466,7 +475,14 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
       const canAttack =
         dist >= SPITTER_CONFIG.attackMinRange - RANGE_EPSILON &&
         dist <= SPITTER_CONFIG.attackMaxRange + RANGE_EPSILON &&
-        hasLineOfSight(currentActor.x, currentActor.z, target.x, target.z, context.geometry) &&
+        hasLineOfSight(
+          currentActor.x,
+          currentActor.z,
+          target.x,
+          target.z,
+          context.geometry,
+          target.id === HEARTH_TARGET_ID ? { x: target.x, z: target.z } : undefined,
+        ) &&
         brain.attackCooldownTicks <= SPITTER_CONFIG.windupTicks;
       if (canAttack) {
         const aim = normalize(dx, dz) ?? { x: currentActor.facingX, z: currentActor.facingZ };
