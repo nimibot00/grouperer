@@ -193,6 +193,25 @@ describe("stepEnemyProjectiles", () => {
     expect(result.actors.find((a) => a.id === 1)?.hp).toBe(100);
   });
 
+  it("damages the Hearth when the Hearth static circle is part of room geometry (B-024)", () => {
+    const hearth = createHearth(4, 0);
+    const geometry: StaticGeometry = {
+      bounds: { halfW: 20, halfD: 20 },
+      circles: [{ x: hearth.x, z: hearth.z, r: hearth.radius }],
+    };
+    const result = run([orb()], [], geometry, hearth);
+    expect(result.hearth?.hp).toBe(168);
+    expect(result.events).toEqual([
+      expect.objectContaining({
+        type: "orb_hit_hearth",
+        projectileId: 1,
+        ownerId: 100,
+        damage: 12,
+      }),
+    ]);
+    expect(result.events.some((e) => e.type === "orb_hit_world")).toBe(false);
+  });
+
   it("damages the Hearth for 12 and consumes the orb", () => {
     const hearth = createHearth(4, 0);
     const result = run([orb()], [], open, hearth);
