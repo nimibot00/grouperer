@@ -25,6 +25,8 @@ Prerequisites: **Node 26.15.1** (`.nvmrc`; CI reads it) and **pnpm 10.29.2** (`p
 | `pnpm test` | All Vitest unit/component/integration tests. |
 | `pnpm test:sim` / `pnpm test:game` | Focused Vitest runs for `packages/sim` / `packages/game`. |
 | `pnpm test:gen` | Generator batch tests (once F-021+ exist). |
+| `pnpm test:runs` | Full-run headless bot tests (C8 §2, 200-seed batch). |
+| `pnpm bots -- --runs N [--players 1 2 4] [--policy team] [--json]` | Full-run balance telemetry report. |
 | `pnpm test:coverage` | Vitest with V8 coverage (text + HTML in `coverage/`). |
 | `pnpm lint` / `pnpm format` / `pnpm format:check` | Biome lint / write formatting / check formatting. |
 | `pnpm typecheck` | Composite package builds + test + web no-emit typechecks. |
