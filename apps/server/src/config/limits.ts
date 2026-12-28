@@ -10,4 +10,6 @@ export const SERVER_LIMITS = {
   maxSocketBufferBytes: 8192,
   /** Replaced tab is notified immediately and disconnected after this delay. */
   sessionReplacedDisconnectMs: 100,
+  /** RoomService wall-clock lifecycle sweep cadence (votes, graces, caps). */
+  roomSweepIntervalMs: 250,
 } as const;

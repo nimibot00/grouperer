@@ -5,6 +5,7 @@ import { SERVER_LIMITS } from "./config/limits.js";
 import { registerSessionRoute } from "./http/sessionRoute.js";
 import { KeyedTokenBucket } from "./limits/keyedTokenBucket.js";
 import { attachSocketGateway, type SocketGateway } from "./realtime/socketAuth.js";
+import { RoomService } from "./rooms/roomService.js";
 import { SessionService } from "./sessions/service.js";
 import { type ServerClock, systemClock } from "./util/clock.js";
 
@@ -23,6 +24,7 @@ export interface AppHandle {
   readonly sessions: SessionService;
   readonly sessionRateLimiter: KeyedTokenBucket;
   readonly socketGateway: SocketGateway;
+  readonly rooms: RoomService;
   close(): Promise<void>;
 }
 
@@ -66,8 +68,14 @@ export function createApp(options: CreateAppOptions = {}): AppHandle {
   });
 
   const socketGateway = attachSocketGateway({ io, sessions, config, clock, log: app.log });
+  const rooms = new RoomService({
+    clock,
+    log: app.log,
+    maxActiveRooms: config.maxActiveRooms,
+  });
 
   app.addHook("onClose", async () => {
+    rooms.dispose();
     socketGateway.dispose();
     sessions.dispose();
     await io.close();
@@ -81,6 +89,7 @@ export function createApp(options: CreateAppOptions = {}): AppHandle {
     sessions,
     sessionRateLimiter,
     socketGateway,
+    rooms,
     close: () => app.close(),
   };
 }

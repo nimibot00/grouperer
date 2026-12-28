@@ -7,6 +7,8 @@ export * from "./http/cookies.js";
 export * from "./http/sessionRoute.js";
 export * from "./limits/keyedTokenBucket.js";
 export * from "./realtime/socketAuth.js";
+export * from "./rooms/roomCodes.js";
+export * from "./rooms/roomService.js";
 export * from "./security/origin.js";
 export * from "./sessions/service.js";
 export * from "./sessions/store.js";
