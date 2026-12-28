@@ -40,6 +40,8 @@ export interface CombatActor {
   readonly id: number;
   readonly kind: ActorKind;
   readonly faction: ActorFaction;
+  /** Optional incoming-damage multiplier (Big Bully stunned: 1.5). */
+  readonly damageTakenMult?: number;
   readonly x: number;
   readonly z: number;
   readonly radius: number;
@@ -79,6 +81,7 @@ export interface CreateActorOptions {
   readonly facingZ?: number;
   readonly status?: ActorStatus;
   readonly braceTicks?: number;
+  readonly damageTakenMult?: number;
   readonly invulnerableTicks?: number;
   readonly kbX?: number;
   readonly kbZ?: number;
@@ -118,6 +121,7 @@ export function createCombatActor(options: CreateActorOptions): CombatActor {
     solid: status !== "out" && status !== "dead",
     facingX: options.facingX ?? 0,
     facingZ: options.facingZ ?? -1,
+    ...(options.damageTakenMult !== undefined ? { damageTakenMult: options.damageTakenMult } : {}),
     launchedBy: options.launchedBy ?? null,
     launchHits: options.launchHits ?? 0,
     launchTicksRemaining: options.launchTicksRemaining ?? 0,

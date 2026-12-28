@@ -77,7 +77,7 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
     });
   }
 
-  let damage = roundHalfUp(options.rawDamage);
+  let damage = roundHalfUp(options.rawDamage * (target.damageTakenMult ?? 1));
   if (options.source === "ally_beam") {
     const pct = options.allyBeamDamagePct ?? ALLY_BEAM_DAMAGE_PCT;
     damage = Math.max(1, roundHalfUp(damage * pct));

@@ -2,23 +2,30 @@ import type { StaticGeometry } from "@grouperer/sim";
 import { PLAYER_RADIUS, resolveStatic } from "@grouperer/sim";
 import type { ActorStatus, CombatActor } from "../actors.js";
 import { createCombatActor } from "../actors.js";
+import type { EliteRuntimeState } from "../ai/eliteAi.js";
+import { createEliteRuntime } from "../ai/eliteAi.js";
+import { createEnemyBrain } from "../ai/enemyAi.js";
 import { BASE_PLAYER_HP, BLEEDOUT_TICKS, EMBER_START_RIM_RADIUS } from "../balance.js";
 import { createEnemyHistory } from "../combat/history.js";
 import type { OwnedBoons } from "../content/boons.js";
 import { computeTeamModifiers } from "../content/boons.js";
+import { ELITE_CONFIGS, scaleBossHp } from "../content/elites.js";
 import type {
   AttackEncounterSpec,
   DefendEncounterSpec,
+  EliteEncounterSpec,
   EncounterSpec,
   PuzzleHarassEncounterSpec,
 } from "../generators/encounter.js";
 import type { LayoutSpec, PuzzleSpec } from "../generators/roomTypes.js";
 import { createHearth } from "../hearth.js";
+import { rngForStream } from "../rng.js";
 import { createPlayerStatsBook, createTeamStatsBook } from "../stats.js";
 import {
   type EmberRoomState,
   MAX_ROOM_ACTIVE_TICKS,
   type PuzzleRoomState,
+  type RoomEnemyState,
   type RoomPlayerState,
   type RoomScriptType,
   type RoomState,
@@ -67,11 +74,14 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     options.roomType !== "attack" &&
     options.roomType !== "defend" &&
     options.roomType !== "puzzle_rune" &&
-    options.roomType !== "puzzle_ember"
+    options.roomType !== "puzzle_ember" &&
+    options.roomType !== "elite"
   ) {
     throw new RangeError(`unsupported room script type ${String(options.roomType)}`);
   }
-  if (options.depth < 1 || options.depth > 4) {
+  if (options.roomType === "elite") {
+    if (options.depth !== 5) throw new RangeError("elite rooms require depth 5");
+  } else if (options.depth < 1 || options.depth > 4) {
     throw new RangeError("normal rooms require depth 1-4");
   }
   if (options.players.length < 1 || options.players.length > 4) {
@@ -103,6 +113,15 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
   if (options.roomType === "puzzle_ember" && options.puzzle?.kind !== "ember") {
     throw new RangeError("puzzle ember room requires an ember puzzle spec");
   }
+  if (options.roomType === "elite" && options.encounter.kind !== "elite") {
+    throw new RangeError("elite room requires an elite encounter");
+  }
+  if (options.roomType === "elite" && options.layout.bossSpawn === undefined) {
+    throw new RangeError("elite room layout requires bossSpawn");
+  }
+  if (options.encounter.kind === "boss") {
+    throw new RangeError("boss rooms are not supported by this room script");
+  }
   const maxActiveTicks = options.maxActiveTicks ?? MAX_ROOM_ACTIVE_TICKS;
   if (!Number.isInteger(maxActiveTicks) || maxActiveTicks < 0) {
     throw new RangeError("maxActiveTicks must be a non-negative integer");
@@ -123,7 +142,7 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     }
   } else if (options.encounter.kind === "defend" || options.encounter.kind === "puzzle_harass") {
     for (const batch of options.encounter.batches) checkBatchPortals([batch.portal]);
-  } else {
+  } else if (options.encounter.kind !== "elite") {
     throw new RangeError("unsupported encounter kind for room script");
   }
 
@@ -177,8 +196,11 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     if (!options.layout.hearth) throw new Error("defend layout is missing its hearth");
     hearth = createHearth(options.layout.hearth.x, options.layout.hearth.z);
   }
-  const encounter: AttackEncounterSpec | DefendEncounterSpec | PuzzleHarassEncounterSpec =
-    options.encounter.kind === "attack" ? options.encounter : options.encounter;
+  const encounter:
+    | AttackEncounterSpec
+    | DefendEncounterSpec
+    | PuzzleHarassEncounterSpec
+    | EliteEncounterSpec = options.encounter;
 
   let puzzle: PuzzleRoomState | null = null;
   if (options.roomType === "puzzle_rune" && options.puzzle?.kind === "rune") {
@@ -243,6 +265,50 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     puzzle = emberPuzzle;
   }
 
+  const enemies: RoomEnemyState[] = [];
+  let elite: EliteRuntimeState | null = null;
+  let nextEnemyId = 100;
+  if (options.roomType === "elite" && options.encounter.kind === "elite") {
+    const eliteKind = options.encounter.eliteKind;
+    const config = ELITE_CONFIGS[eliteKind];
+    const spawn = options.layout.bossSpawn ?? { x: 0, z: 0 };
+    const start = resolveStatic(spawn.x, spawn.z, config.radius, geometry);
+    const maxHp = scaleBossHp(config.baseHp, options.players.length);
+    const id = nextEnemyId;
+    nextEnemyId += 1;
+    let eliteState: EliteRuntimeState;
+    let facingX = 0;
+    let facingZ = 1;
+    if (eliteKind === "roller") {
+      const rng = rngForStream(options.runSeed, "cosmetic", options.nodeId);
+      const ringBaseAngle = rng.range(0, Math.PI * 2);
+      const heading = Math.PI / 2 + rng.range(-Math.PI / 3, Math.PI / 3);
+      const dirX = Math.cos(heading);
+      const dirZ = Math.sin(heading);
+      facingX = dirX;
+      facingZ = dirZ;
+      eliteState = createEliteRuntime(eliteKind, id, {
+        ringBaseAngle,
+        seededDirX: dirX,
+        seededDirZ: dirZ,
+      });
+    } else {
+      eliteState = createEliteRuntime(eliteKind, id);
+    }
+    const actor: CombatActor = createCombatActor({
+      id,
+      kind: config.actorKind,
+      x: start.x,
+      z: start.z,
+      hp: maxHp,
+      maxHp,
+      facingX,
+      facingZ,
+    });
+    enemies.push({ actor, brain: createEnemyBrain(id) });
+    elite = eliteState;
+  }
+
   return {
     seed: options.runSeed,
     nodeId: options.nodeId,
@@ -261,19 +327,20 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     done: false,
     failureReason: null,
     players,
-    enemies: [],
+    enemies,
     projectiles: [],
     hearth,
     defendTimerTicks: encounter.kind === "defend" ? encounter.durationTicks : 0,
     defendBatchCursor: 0,
     puzzleBatchCursor: 0,
     puzzle,
+    elite,
     pendingSpawns: [],
     waveIndex: 0,
     waveStartTick: 0,
     waveBatchCursor: 0,
     waveBeatRemaining: null,
-    nextEnemyId: 100,
+    nextEnemyId,
     nextProjectileId: 1,
     enemyHistory: createEnemyHistory(),
     hitKeys: [],

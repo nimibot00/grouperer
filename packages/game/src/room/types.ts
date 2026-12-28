@@ -1,6 +1,7 @@
 import type { GlyphId, InputFrame, PlayerStats, TeamStats } from "@grouperer/protocol";
 import type { PlayerSimState, StaticGeometry } from "@grouperer/sim";
 import type { ActorStatus, CombatActor } from "../actors.js";
+import type { EliteRuntimeState } from "../ai/eliteAi.js";
 import type { EnemyBrain } from "../ai/enemyAi.js";
 import type { EnemyHistory } from "../combat/history.js";
 import type { EnemyProjectile } from "../combat/projectiles.js";
@@ -9,6 +10,7 @@ import type { GameEvent } from "../events.js";
 import type {
   AttackEncounterSpec,
   DefendEncounterSpec,
+  EliteEncounterSpec,
   EncounterSpec,
   EnemyCounts,
   PuzzleHarassEncounterSpec,
@@ -17,7 +19,7 @@ import { packSize } from "../generators/encounter.js";
 import type { LayoutSpec } from "../generators/roomTypes.js";
 import type { HearthState } from "../hearth.js";
 
-export type RoomScriptType = "attack" | "defend" | "puzzle_rune" | "puzzle_ember";
+export type RoomScriptType = "attack" | "defend" | "puzzle_rune" | "puzzle_ember" | "elite";
 export type RoomPhase = "intro" | "active" | "cleared" | "failed";
 export type RoomFailureReason = "wipe" | "hearth_destroyed" | "time_cap";
 
@@ -116,7 +118,11 @@ export interface RoomState {
   readonly roomType: RoomScriptType;
   readonly depth: number;
   readonly layout: LayoutSpec;
-  readonly encounter: AttackEncounterSpec | DefendEncounterSpec | PuzzleHarassEncounterSpec;
+  readonly encounter:
+    | AttackEncounterSpec
+    | DefendEncounterSpec
+    | PuzzleHarassEncounterSpec
+    | EliteEncounterSpec;
   readonly geometry: StaticGeometry;
   readonly modifiers: TeamModifiers;
   readonly maxActiveTicks: number;
@@ -138,6 +144,7 @@ export interface RoomState {
   readonly defendBatchCursor: number;
   readonly puzzleBatchCursor: number;
   readonly puzzle: PuzzleRoomState | null;
+  readonly elite: EliteRuntimeState | null;
 
   readonly pendingSpawns: readonly PendingSpawn[];
   readonly waveIndex: number;
@@ -211,6 +218,13 @@ export type RoomObjective =
         readonly pickupLockTicks: number;
         readonly rollTicksRemaining: number;
       }[];
+    }
+  | {
+      readonly kind: "elite";
+      readonly eliteKind: "bully" | "roller";
+      readonly hp: number;
+      readonly maxHp: number;
+      readonly phase: string;
     };
 
 export const MAX_ROOM_ACTIVE_TICKS = 45 * 60 * 20; // 45 min backstop at 20 Hz
@@ -269,6 +283,28 @@ export function getRoomObjective(state: RoomState): RoomObjective {
       alive: aliveEnemyCount(state),
       pending: pendingEnemyCount(state),
       waveBeatTicksRemaining: state.waveBeatRemaining,
+    };
+  }
+  if (state.roomType === "elite" && state.encounter.kind === "elite") {
+    const eliteActor = state.enemies.find(
+      (enemy) =>
+        enemy.actor.kind === "big_bully" ||
+        enemy.actor.kind === "big_roller" ||
+        enemy.actor.id === (state.elite?.id ?? -1),
+    )?.actor;
+    return {
+      kind: "elite",
+      eliteKind: state.encounter.eliteKind,
+      hp: eliteActor?.hp ?? 0,
+      maxHp: eliteActor?.maxHp ?? 0,
+      phase:
+        state.elite?.kind === "bully"
+          ? state.elite.phase
+          : state.elite?.kind === "roller"
+            ? state.elite.stopTicksRemaining > 0
+              ? "stopped"
+              : "rolling"
+            : "approach",
     };
   }
   if (state.roomType === "puzzle_ember" && state.puzzle?.kind === "ember") {
