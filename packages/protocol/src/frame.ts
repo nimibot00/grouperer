@@ -133,3 +133,64 @@ export type PlayerTuple = z.infer<typeof PlayerTupleSchema>;
 export type EnemyTuple = z.infer<typeof EnemyTupleSchema>;
 export type ProjectileTuple = z.infer<typeof ProjectileTupleSchema>;
 export type GameFrame = z.infer<typeof GameFrameSchema>;
+
+/** Stable numeric kind codes for the compact enemy tuple. */
+export const ENEMY_KIND_CODES = Object.freeze({
+  gloomling: 1,
+  skitter: 2,
+  spitter: 3,
+  bulwark: 4,
+  big_bully: 5,
+  big_roller: 6,
+  long_night: 7,
+} as const);
+export type FrameEnemyKind = keyof typeof ENEMY_KIND_CODES;
+
+/** Stable numeric FSM state codes across normal enemies, elites, and the boss. */
+export const ENEMY_FSM_CODES = Object.freeze({
+  approach: 0,
+  windup: 1,
+  recover: 2,
+  slam_windup: 3,
+  slam_recover: 4,
+  charge_windup: 5,
+  charging: 6,
+  charge_recover: 7,
+  stunned: 8,
+  rolling: 9,
+  stopped: 10,
+  stomp_windup: 11,
+  volley_windup: 12,
+  shockwave_windup: 13,
+  shockwave_active: 14,
+} as const);
+export type FrameEnemyFsm = keyof typeof ENEMY_FSM_CODES;
+
+export const PROJECTILE_KIND_CODES = Object.freeze({
+  spitter: 1,
+  roller: 2,
+  boss: 3,
+} as const);
+export type FrameProjectileKind = keyof typeof PROJECTILE_KIND_CODES;
+
+export const PLAYER_STATUS_CODES = Object.freeze({
+  up: 0,
+  down: 1,
+  out: 2,
+} as const);
+
+export const PLAYER_FLAG_BITS = Object.freeze({
+  braced: 1 << 0,
+  dashing: 1 << 1,
+  invulnerable: 1 << 2,
+  carryingEmber: 1 << 3,
+  channeling: 1 << 4,
+  rechannelLock: 1 << 5,
+  out: 1 << 6,
+} as const);
+
+export const ENEMY_FLAG_BITS = Object.freeze({
+  launched: 1 << 0,
+  invulnerable: 1 << 1,
+  stunned: 1 << 2,
+} as const);

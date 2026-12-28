@@ -501,7 +501,7 @@ type VoteOption = { id: string; label: string; sublabel?: string; icon?: string;
 ### 6. Acceptance tests (C7)
 
 - Schema accept/reject tables for every command/ack/event; unknown keys, wrong types, oversized strings, invalid phases; error code mapping snapshots.
-- Frame encode/decode round-trip and worst-case size; event batch ordering/cap; stale snapshot version ignored.
+- Frame encode/decode round-trip and worst-case size; event batch ordering/cap; stale snapshot version ignored. Clients track the highest applied snapshot version (`shouldApplySnapshot`) and ignore snapshots whose version is not strictly newer.
 - WebSocket-only transport test (polling upgrade disabled/rejected), oversize frame rejection, Origin checks (C5 of PLAN §5), session replacement.
 - Snapshot consistency during votes/reconnect/final results (golden snapshot fixtures).
 

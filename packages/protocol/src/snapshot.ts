@@ -208,6 +208,12 @@ export type RoomSnapshot = z.infer<typeof RoomSnapshotSchema>;
 export type ResultsView = z.infer<typeof ResultsViewSchema>;
 export type TeamStats = z.infer<typeof TeamStatsSchema>;
 export type PlayerStats = z.infer<typeof PlayerStatsSchema>;
+export type BoonView = z.infer<typeof BoonViewSchema>;
+export type MapNodeView = z.infer<typeof MapNodeViewSchema>;
+export type MapView = z.infer<typeof MapViewSchema>;
+export type Notice = z.infer<typeof NoticeSchema>;
+export type RoomMeta = z.infer<typeof RoomMetaSchema>;
+export type RoomScene = z.infer<typeof RoomSceneSchema>;
 
 export function createEmptyTeamStats(): TeamStats {
   return {

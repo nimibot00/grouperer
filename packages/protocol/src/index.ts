@@ -1,3 +1,4 @@
+export * from "./codec.js";
 export * from "./commands.js";
 export * from "./constants.js";
 export { PACKAGE_NAME } from "./constants.js";
