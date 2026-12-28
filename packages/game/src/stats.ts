@@ -50,6 +50,30 @@ export function creditEvent(stats: PlayerStatsBook, team: TeamStats, event: Game
       if (event.source === "beam") {
         const player = stats[event.shooterId];
         if (player) player.damageDealt += event.damage;
+      } else if ((event.doorstopBlocked ?? 0) > 0) {
+        const target = stats[event.targetId];
+        if (target) target.stationaryDamageBlocked += event.doorstopBlocked ?? 0;
+      }
+      break;
+    }
+    case "melee_hit": {
+      if ((event.doorstopBlocked ?? 0) > 0) {
+        const target = stats[event.targetId];
+        if (target) target.stationaryDamageBlocked += event.doorstopBlocked ?? 0;
+      }
+      break;
+    }
+    case "slam_impact": {
+      for (const [key, value] of Object.entries(event.doorstopBlockedByPlayer ?? {})) {
+        const target = stats[Number(key)];
+        if (target) target.stationaryDamageBlocked += value;
+      }
+      break;
+    }
+    case "orb_hit_player": {
+      if ((event.doorstopBlocked ?? 0) > 0) {
+        const target = stats[event.targetId];
+        if (target) target.stationaryDamageBlocked += event.doorstopBlocked ?? 0;
       }
       break;
     }

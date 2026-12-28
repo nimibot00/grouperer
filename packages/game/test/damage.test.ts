@@ -79,6 +79,27 @@ describe("applyDamage", () => {
     expect(applyDamage(dead, { rawDamage: 10, source: "enemy" }).outcome.immune).toBe(true);
   });
 
+  it("reports Doorstop absorbed damage on the outcome (B-026)", () => {
+    const braced = player({ braceTicks: 8 });
+    const tier1 = applyDamage(braced, { rawDamage: 20, source: "enemy", doorstopTier: 1 });
+    expect(tier1.outcome.applied).toBe(16);
+    expect(tier1.outcome).toMatchObject({ doorstopBlocked: 4 });
+    const tier2 = applyDamage(braced, { rawDamage: 20, source: "enemy", doorstopTier: 2 });
+    expect(tier2.outcome).toMatchObject({ applied: 12, doorstopBlocked: 8 });
+    expect(
+      applyDamage(player({ braceTicks: 7 }), { rawDamage: 20, source: "enemy", doorstopTier: 2 })
+        .outcome.doorstopBlocked,
+    ).toBe(0);
+    expect(
+      applyDamage(braced, { rawDamage: 20, source: "enemy", doorstopTier: 0 }).outcome
+        .doorstopBlocked,
+    ).toBe(0);
+    expect(
+      applyDamage(gloomling({ braceTicks: 8 }), { rawDamage: 20, source: "enemy", doorstopTier: 2 })
+        .outcome.doorstopBlocked,
+    ).toBe(0);
+  });
+
   it("applies Doorstop only to braced players (>= 8 brace ticks)", () => {
     const raw = { rawDamage: 20, source: "enemy" as const };
     expect(

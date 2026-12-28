@@ -210,12 +210,13 @@ function applyPlayerDamage(
   target: CombatActor,
   rawDamage: number,
   doorstopTier = 0,
-): { target: CombatActor; applied: number; blocked: boolean } {
+): { target: CombatActor; applied: number; blocked: boolean; doorstopBlocked: number } {
   const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
   return {
     target: result.target,
     applied: result.outcome.applied,
     blocked: result.outcome.blockedByInvulnerability,
+    doorstopBlocked: result.outcome.doorstopBlocked,
   };
 }
 
@@ -363,6 +364,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
                     damage: hit.applied,
                     x: player.x,
                     z: player.z,
+                    ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
                   });
                 }
               }
@@ -391,6 +393,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
         const anchorX = brain.anchorX;
         const anchorZ = brain.anchorZ;
         const playerIds: number[] = [];
+        const doorstopBlockedByPlayer: Record<number, number> = {};
         for (const candidate of [...map.values()].sort((a, b) => a.id - b.id)) {
           if (candidate.faction !== "player" || candidate.status !== "up" || !candidate.solid) {
             continue;
@@ -406,6 +409,9 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
             BULWARK_CONFIG.slamDamagePlayer,
             context.doorstopTier,
           );
+          if (hit.doorstopBlocked > 0) {
+            doorstopBlockedByPlayer[candidate.id] = hit.doorstopBlocked;
+          }
           let updated = hit.target;
           if (hit.applied > 0) {
             const away = normalize(candidate.x - anchorX, candidate.z - anchorZ) ?? { x: 1, z: 0 };
@@ -445,6 +451,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
           radius: BULWARK_CONFIG.slamRadius,
           playerIds,
           hearthHit,
+          ...(Object.keys(doorstopBlockedByPlayer).length > 0 ? { doorstopBlockedByPlayer } : {}),
         });
         brain = {
           ...brain,

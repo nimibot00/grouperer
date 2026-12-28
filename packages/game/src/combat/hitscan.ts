@@ -373,6 +373,9 @@ export function resolveVolley(params: VolleyParams): VolleyResult {
           source: "ally_beam",
           x: allyHit.x,
           z: allyHit.z,
+          ...(result.outcome.doorstopBlocked > 0
+            ? { doorstopBlocked: result.outcome.doorstopBlocked }
+            : {}),
         });
       }
     }

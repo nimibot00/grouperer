@@ -29,6 +29,8 @@ export interface DamageOutcome {
   readonly downed: boolean;
   /** True when ally-beam 1-HP clamp changed the damage. */
   readonly allyClamped: boolean;
+  /** Damage absorbed by Doorstop on a braced player (before HP cap); 0 otherwise. */
+  readonly doorstopBlocked: number;
 }
 
 export interface DamageResult {
@@ -56,6 +58,7 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
       immune: true,
       downed: false,
       allyClamped: false,
+      doorstopBlocked: 0,
     });
   }
   if (target.invulnerableTicks > 0) {
@@ -65,6 +68,7 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
       immune: false,
       downed: false,
       allyClamped: false,
+      doorstopBlocked: 0,
     });
   }
   if (!Number.isFinite(options.rawDamage) || options.rawDamage <= 0) {
@@ -74,6 +78,7 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
       immune: true,
       downed: false,
       allyClamped: false,
+      doorstopBlocked: 0,
     });
   }
 
@@ -82,13 +87,16 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
     const pct = options.allyBeamDamagePct ?? ALLY_BEAM_DAMAGE_PCT;
     damage = Math.max(1, roundHalfUp(damage * pct));
   }
+  let doorstopBlocked = 0;
   if (
     target.faction === "player" &&
     (options.doorstopTier ?? 0) > 0 &&
     target.braceTicks >= DOORSTOP_MIN_BRACE_TICKS
   ) {
     const tier = options.doorstopTier ?? 0;
+    const beforeDoorstop = damage;
     damage = roundHalfUp(damage * (1 - DOORSTOP_REDUCTION_PER_TIER * tier));
+    doorstopBlocked = Math.max(0, beforeDoorstop - damage);
   }
 
   let allyClamped = false;
@@ -110,6 +118,7 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
       immune: false,
       downed: false,
       allyClamped,
+      doorstopBlocked: 0,
     });
   }
 
@@ -137,6 +146,7 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
       immune: false,
       downed: dies,
       allyClamped,
+      doorstopBlocked,
     },
   };
 }

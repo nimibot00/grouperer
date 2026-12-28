@@ -166,7 +166,7 @@ function applyPlayerHit(
   doorstopTier: number,
   knockback: { x: number; z: number } | null,
   knockbackSpeed: number,
-): { target: CombatActor; applied: number } {
+): { target: CombatActor; applied: number; doorstopBlocked: number } {
   const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
   let updated = result.target;
   const applied = result.outcome.applied;
@@ -177,7 +177,7 @@ function applyPlayerHit(
     );
     updated = { ...updated, kbX: kb.x, kbZ: kb.z };
   }
-  return { target: updated, applied };
+  return { target: updated, applied, doorstopBlocked: result.outcome.doorstopBlocked };
 }
 
 interface ChargeSegmentHit {
@@ -356,6 +356,7 @@ function stepBully(
             damage: hit.applied,
             x: player.x,
             z: player.z,
+            ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
           });
         }
       }
@@ -482,6 +483,7 @@ function stepBully(
             damage: hit.applied,
             x: playerHit.player.x,
             z: playerHit.player.z,
+            ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
           });
         }
         events.push({
@@ -549,6 +551,7 @@ function stepBully(
           damage: hit.applied,
           x: player.x,
           z: player.z,
+          ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
         });
       }
     }
@@ -780,6 +783,7 @@ function stepRoller(
         damage: hit.applied,
         x: player.x,
         z: player.z,
+        ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
       });
     }
   }

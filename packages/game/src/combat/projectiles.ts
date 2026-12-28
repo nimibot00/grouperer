@@ -226,6 +226,9 @@ export function stepEnemyProjectiles(params: ProjectileStepParams): ProjectileSt
                 damage: result.outcome?.applied ?? 0,
                 x: hitX,
                 z: hitZ,
+                ...((result.outcome?.doorstopBlocked ?? 0) > 0
+                  ? { doorstopBlocked: result.outcome?.doorstopBlocked ?? 0 }
+                  : {}),
               });
             }
           }
