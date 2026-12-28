@@ -2,6 +2,7 @@ import type { PlayerStats } from "@grouperer/protocol";
 import { CRAWL_SPEED_MULT, DT, resolveStatic, stepPlayer, updateBrace } from "@grouperer/sim";
 import type { CombatActor } from "../actors.js";
 import { createCombatActor } from "../actors.js";
+import { applyRollerShove, stepEliteAi } from "../ai/eliteAi.js";
 import type { EnemyBrain } from "../ai/enemyAi.js";
 import { createEnemyBrain, stepEnemyAi } from "../ai/enemyAi.js";
 import {
@@ -106,6 +107,19 @@ function stepIntro(state: RoomState): RoomStepResult {
       wavesTotal: state.encounter.waves.length,
     });
   }
+  if (state.roomType === "elite" && state.encounter.kind === "elite") {
+    for (const enemy of state.enemies) {
+      if (enemy.actor.kind !== "big_bully" && enemy.actor.kind !== "big_roller") continue;
+      events.push({
+        type: "spawn",
+        enemyId: enemy.actor.id,
+        kind: enemy.actor.kind,
+        x: enemy.actor.x,
+        z: enemy.actor.z,
+        portal: 0,
+      });
+    }
+  }
   return {
     state: {
       ...state,
@@ -180,6 +194,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   let defendBatchCursor = state.defendBatchCursor;
   let puzzleBatchCursor = state.puzzleBatchCursor;
   let puzzle = state.puzzle;
+  let elite = state.elite;
 
   const sortedActors = (): CombatActor[] => [...actors.values()].sort((a, b) => a.id - b.id);
   const setActor = (actor: CombatActor): void => {
@@ -220,6 +235,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     defendBatchCursor,
     puzzleBatchCursor,
     puzzle,
+    elite,
     pendingSpawns: pending,
     waveIndex,
     waveStartTick,
@@ -264,6 +280,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
         players: recovered,
         enemies: [],
         projectiles: [],
+        elite: null,
         pendingSpawns: [],
         reviveProgress: {},
         hitKeys: [],
@@ -588,6 +605,17 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     setActors(shove.actors);
     for (const key of shove.newHitKeys) hitKeys.add(key);
     events.push(...shove.events);
+    if (elite?.kind === "roller") {
+      let rollerState = elite;
+      const dashByPlayer = new Map(activeDashes.map((dash) => [dash.playerId, dash]));
+      for (const event of shove.events) {
+        if (event.type !== "shove" || event.enemyId !== rollerState.id) continue;
+        if (actors.get(rollerState.id)?.status !== "up") continue;
+        const dash = dashByPlayer.get(event.playerId);
+        if (dash) rollerState = applyRollerShove(rollerState, dash.dirX, dash.dirZ);
+      }
+      elite = rollerState;
+    }
   }
   syncPlayerPositions();
 
@@ -681,6 +709,25 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   projectiles.push(...aiResult.projectileSpawns);
   nextProjectileId = aiResult.nextProjectileId;
   syncPlayerPositions();
+
+  // 11b. Elite AI (Big Bully / Big Roller) when present.
+  if (elite !== null && state.roomType === "elite" && state.encounter.kind === "elite") {
+    const eliteResult = stepEliteAi({
+      actors: sortedActors(),
+      elite,
+      geometry,
+      tick: t,
+      activeProjectileCount: projectiles.length,
+      nextProjectileId,
+      doorstopTier,
+    });
+    setActors(eliteResult.actors);
+    elite = eliteResult.elite;
+    events.push(...eliteResult.events);
+    projectiles.push(...eliteResult.projectileSpawns);
+    nextProjectileId = eliteResult.nextProjectileId;
+    syncPlayerPositions();
+  }
 
   // 12. Resolve collisions after enemy movement and sync positions.
   setActors(resolveActorCollisions(sortedActors(), geometry));
@@ -1133,6 +1180,9 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   }
   if (state.roomType === "puzzle_ember" && puzzle?.kind === "ember" && puzzle.solved) {
     return enterCleared();
+  }
+  if (state.roomType === "elite" && state.encounter.kind === "elite") {
+    if (elite === null || actors.get(elite.id)?.status !== "up") return enterCleared();
   }
 
   credit();

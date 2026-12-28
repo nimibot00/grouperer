@@ -91,6 +91,37 @@ export type GameEvent =
       readonly hearthHit: boolean;
     }
   | {
+      readonly type: "charge_telegraph";
+      readonly enemyId: number;
+      readonly fromX: number;
+      readonly fromZ: number;
+      readonly toX: number;
+      readonly toZ: number;
+      readonly width: number;
+    }
+  | {
+      readonly type: "charge_impact";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly hitPlayerId: number | null;
+      readonly stunned: boolean;
+    }
+  | {
+      readonly type: "charge_stun";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly durationTicks: number;
+    }
+  | {
+      readonly type: "roller_ring";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly orbCount: number;
+    }
+  | {
       readonly type: "hearth_damage";
       readonly amount: number;
       readonly hp: number;

@@ -76,6 +76,9 @@ describe("event code registry", () => {
       [
         "beam",
         "bonk",
+        "charge_impact",
+        "charge_stun",
+        "charge_telegraph",
         "dash",
         "downed",
         "ember_deposit",
@@ -96,6 +99,7 @@ describe("event code registry", () => {
         "out",
         "pinball_hit",
         "revive_complete",
+        "roller_ring",
         "room_clear",
         "room_failed",
         "rune_error",
