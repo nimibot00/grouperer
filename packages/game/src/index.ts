@@ -1,6 +1,7 @@
 export const PACKAGE_NAME = "@grouperer/game" as const;
 
 export * from "./actors.js";
+export * from "./ai/bossAi.js";
 export * from "./ai/eliteAi.js";
 export * from "./ai/enemyAi.js";
 export * from "./balance.js";

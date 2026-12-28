@@ -1,14 +1,17 @@
 import type { GlyphId, InputFrame, PlayerStats, TeamStats } from "@grouperer/protocol";
 import type { PlayerSimState, StaticGeometry } from "@grouperer/sim";
 import type { ActorStatus, CombatActor } from "../actors.js";
+import type { BossRuntimeState } from "../ai/bossAi.js";
 import type { EliteRuntimeState } from "../ai/eliteAi.js";
 import type { EnemyBrain } from "../ai/enemyAi.js";
 import type { EnemyHistory } from "../combat/history.js";
 import type { EnemyProjectile } from "../combat/projectiles.js";
+import type { BossPhase } from "../content/boss.js";
 import type { TeamModifiers } from "../content/modifiers.js";
 import type { GameEvent } from "../events.js";
 import type {
   AttackEncounterSpec,
+  BossEncounterSpec,
   DefendEncounterSpec,
   EliteEncounterSpec,
   EncounterSpec,
@@ -19,7 +22,8 @@ import { packSize } from "../generators/encounter.js";
 import type { LayoutSpec } from "../generators/roomTypes.js";
 import type { HearthState } from "../hearth.js";
 
-export type RoomScriptType = "attack" | "defend" | "puzzle_rune" | "puzzle_ember" | "elite";
+export type RoomScriptType =
+  "attack" | "defend" | "puzzle_rune" | "puzzle_ember" | "elite" | "boss";
 export type RoomPhase = "intro" | "active" | "cleared" | "failed";
 export type RoomFailureReason = "wipe" | "hearth_destroyed" | "time_cap";
 
@@ -122,7 +126,8 @@ export interface RoomState {
     | AttackEncounterSpec
     | DefendEncounterSpec
     | PuzzleHarassEncounterSpec
-    | EliteEncounterSpec;
+    | EliteEncounterSpec
+    | BossEncounterSpec;
   readonly geometry: StaticGeometry;
   readonly modifiers: TeamModifiers;
   readonly maxActiveTicks: number;
@@ -145,6 +150,7 @@ export interface RoomState {
   readonly puzzleBatchCursor: number;
   readonly puzzle: PuzzleRoomState | null;
   readonly elite: EliteRuntimeState | null;
+  readonly boss: BossRuntimeState | null;
 
   readonly pendingSpawns: readonly PendingSpawn[];
   readonly waveIndex: number;
@@ -225,6 +231,14 @@ export type RoomObjective =
       readonly hp: number;
       readonly maxHp: number;
       readonly phase: string;
+    }
+  | {
+      readonly kind: "boss";
+      readonly bossKind: "long_night";
+      readonly hp: number;
+      readonly maxHp: number;
+      readonly phase: BossPhase;
+      readonly fsmPhase: string;
     };
 
 export const MAX_ROOM_ACTIVE_TICKS = 45 * 60 * 20; // 45 min backstop at 20 Hz
@@ -305,6 +319,19 @@ export function getRoomObjective(state: RoomState): RoomObjective {
               ? "stopped"
               : "rolling"
             : "approach",
+    };
+  }
+  if (state.roomType === "boss" && state.encounter.kind === "boss") {
+    const bossActor = state.enemies.find(
+      (enemy) => enemy.actor.kind === "long_night" || enemy.actor.id === (state.boss?.id ?? -1),
+    )?.actor;
+    return {
+      kind: "boss",
+      bossKind: state.encounter.bossKind,
+      hp: bossActor?.hp ?? 0,
+      maxHp: bossActor?.maxHp ?? 0,
+      phase: state.boss?.hpPhase ?? 1,
+      fsmPhase: state.boss?.fsmPhase ?? "approach",
     };
   }
   if (state.roomType === "puzzle_ember" && state.puzzle?.kind === "ember") {
