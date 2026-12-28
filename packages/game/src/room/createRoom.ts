@@ -10,8 +10,9 @@ import type {
   AttackEncounterSpec,
   DefendEncounterSpec,
   EncounterSpec,
+  PuzzleHarassEncounterSpec,
 } from "../generators/encounter.js";
-import type { LayoutSpec } from "../generators/roomTypes.js";
+import type { LayoutSpec, PuzzleSpec } from "../generators/roomTypes.js";
 import { createHearth } from "../hearth.js";
 import { createPlayerStatsBook, createTeamStatsBook } from "../stats.js";
 import {
@@ -19,6 +20,7 @@ import {
   type RoomPlayerState,
   type RoomScriptType,
   type RoomState,
+  type RuneRoomState,
 } from "./types.js";
 
 export interface RoomPlayerInit {
@@ -37,6 +39,8 @@ export interface CreateRoomStateOptions {
   readonly depth: number;
   readonly layout: LayoutSpec;
   readonly encounter: EncounterSpec;
+  /** Required for puzzle rooms (rune currently; ember with F-026). */
+  readonly puzzle?: PuzzleSpec;
   /** Players in roster-slot order (slot 0 uses playerSpawns[0]). */
   readonly players: readonly RoomPlayerInit[];
   readonly boons?: OwnedBoons;
@@ -58,11 +62,15 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
   if (!Number.isInteger(options.depth) || options.depth < 1 || options.depth > 6) {
     throw new RangeError("depth must be an integer 1-6");
   }
-  if (options.roomType !== "attack" && options.roomType !== "defend") {
+  if (
+    options.roomType !== "attack" &&
+    options.roomType !== "defend" &&
+    options.roomType !== "puzzle_rune"
+  ) {
     throw new RangeError(`unsupported room script type ${String(options.roomType)}`);
   }
   if (options.depth < 1 || options.depth > 4) {
-    throw new RangeError("attack/defend rooms require depth 1-4");
+    throw new RangeError("normal rooms require depth 1-4");
   }
   if (options.players.length < 1 || options.players.length > 4) {
     throw new RangeError("room requires 1-4 players");
@@ -80,6 +88,14 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
   }
   if (options.roomType === "defend" && options.encounter.kind !== "defend") {
     throw new RangeError("defend room requires a defend encounter");
+  }
+  if (options.roomType === "puzzle_rune" && options.encounter.kind !== "puzzle_harass") {
+    throw new RangeError("puzzle rune room requires a puzzle_harass encounter");
+  }
+  if (options.roomType === "puzzle_rune") {
+    if (options.puzzle?.kind !== "rune") {
+      throw new RangeError("puzzle rune room requires a rune puzzle spec");
+    }
   }
   const maxActiveTicks = options.maxActiveTicks ?? MAX_ROOM_ACTIVE_TICKS;
   if (!Number.isInteger(maxActiveTicks) || maxActiveTicks < 0) {
@@ -99,7 +115,7 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     for (const wave of options.encounter.waves) {
       for (const batch of wave.batches) checkBatchPortals([batch.portal]);
     }
-  } else if (options.encounter.kind === "defend") {
+  } else if (options.encounter.kind === "defend" || options.encounter.kind === "puzzle_harass") {
     for (const batch of options.encounter.batches) checkBatchPortals([batch.portal]);
   } else {
     throw new RangeError("unsupported encounter kind for room script");
@@ -155,8 +171,29 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     if (!options.layout.hearth) throw new Error("defend layout is missing its hearth");
     hearth = createHearth(options.layout.hearth.x, options.layout.hearth.z);
   }
-  const encounter: AttackEncounterSpec | DefendEncounterSpec =
+  const encounter: AttackEncounterSpec | DefendEncounterSpec | PuzzleHarassEncounterSpec =
     options.encounter.kind === "attack" ? options.encounter : options.encounter;
+
+  let puzzle: RuneRoomState | null = null;
+  if (options.roomType === "puzzle_rune" && options.puzzle?.kind === "rune") {
+    puzzle = {
+      kind: "rune",
+      sequence: Object.freeze([...options.puzzle.sequence]),
+      pads: Object.freeze(
+        options.puzzle.pads.map((pad) =>
+          Object.freeze({
+            x: pad.x,
+            z: pad.z,
+            glyph: pad.glyph,
+            lit: false,
+            occupancyTicks: 0,
+          }),
+        ),
+      ),
+      activeIndex: 0,
+      solved: false,
+    };
+  }
 
   return {
     seed: options.runSeed,
@@ -181,6 +218,8 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     hearth,
     defendTimerTicks: encounter.kind === "defend" ? encounter.durationTicks : 0,
     defendBatchCursor: 0,
+    puzzleBatchCursor: 0,
+    puzzle,
     pendingSpawns: [],
     waveIndex: 0,
     waveStartTick: 0,

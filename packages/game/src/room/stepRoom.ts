@@ -16,6 +16,8 @@ import {
   ROOM_CLEARED_TICKS,
   ROOM_FAILED_TICKS,
   ROOM_INTRO_TICKS,
+  RUNE_PAD_OCCUPANCY_TICKS,
+  RUNE_PAD_RADIUS,
   SPAWN_IFRAMES_TICKS,
   SPAWN_TELEGRAPH_TICKS,
 } from "../balance.js";
@@ -168,6 +170,8 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   let waveBeatRemaining = state.waveBeatRemaining;
   let defendTimerTicks = state.defendTimerTicks;
   let defendBatchCursor = state.defendBatchCursor;
+  let puzzleBatchCursor = state.puzzleBatchCursor;
+  let puzzle = state.puzzle;
 
   const sortedActors = (): CombatActor[] => [...actors.values()].sort((a, b) => a.id - b.id);
   const setActor = (actor: CombatActor): void => {
@@ -206,6 +210,8 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     hearth,
     defendTimerTicks,
     defendBatchCursor,
+    puzzleBatchCursor,
+    puzzle,
     pendingSpawns: pending,
     waveIndex,
     waveStartTick,
@@ -340,8 +346,20 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
       emitTelegraph(batch.portal, batch.enemies, batch.focus, t + SPAWN_TELEGRAPH_TICKS);
       defendBatchCursor += 1;
     }
+  } else if (state.roomType === "puzzle_rune" && state.encounter.kind === "puzzle_harass") {
+    while (puzzleBatchCursor < state.encounter.batches.length) {
+      const batch = state.encounter.batches[puzzleBatchCursor];
+      if (!batch) break;
+      if (batch.atTick > t) break;
+      emitTelegraph(batch.portal, batch.enemies, null, t + SPAWN_TELEGRAPH_TICKS);
+      puzzleBatchCursor += 1;
+    }
   }
 
+  const activeEnemyCap =
+    state.roomType === "puzzle_rune" && state.encounter.kind === "puzzle_harass"
+      ? state.encounter.maxActive
+      : MAX_ACTIVE_ENEMIES;
   let activeEnemyCount = sortedActors().filter(
     (actor) => actor.faction === "enemy" && actor.status === "up",
   ).length;
@@ -358,7 +376,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
       bulwark: entry.enemies.bulwark,
     };
     let remainingTotal = packSize(entry.enemies);
-    while (remainingTotal > 0 && activeEnemyCount < MAX_ACTIVE_ENEMIES) {
+    while (remainingTotal > 0 && activeEnemyCount < activeEnemyCap) {
       let kind: EnemyKindForContent | null = null;
       for (const candidate of PACK_BATCH_ORDER) {
         if (remaining[candidate] > 0) {
@@ -597,6 +615,67 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   setActors(resolveActorCollisions(sortedActors(), geometry));
   syncPlayerPositions();
 
+  // 12b. Rune Relay pads: standing occupancy for 12 ticks, ordered evaluation.
+  if (state.roomType === "puzzle_rune" && puzzle !== null && !puzzle.solved) {
+    const standingActors = players
+      .map((player) => actors.get(player.id))
+      .filter((actor): actor is CombatActor => actor?.status === "up");
+    const completedIndices: number[] = [];
+    let pads = puzzle.pads.map((pad, index) => {
+      if (pad.lit) {
+        return pad.occupancyTicks === 0 ? pad : { ...pad, occupancyTicks: 0 };
+      }
+      let occupied = false;
+      for (const actor of standingActors) {
+        if (Math.hypot(actor.x - pad.x, actor.z - pad.z) <= RUNE_PAD_RADIUS + 1e-9) {
+          occupied = true;
+          break;
+        }
+      }
+      const nextOccupancy = occupied
+        ? Math.min(RUNE_PAD_OCCUPANCY_TICKS, pad.occupancyTicks + 1)
+        : 0;
+      const completed =
+        occupied &&
+        pad.occupancyTicks < RUNE_PAD_OCCUPANCY_TICKS &&
+        nextOccupancy >= RUNE_PAD_OCCUPANCY_TICKS;
+      if (completed) completedIndices.push(index);
+      return { ...pad, occupancyTicks: completed ? 0 : nextOccupancy };
+    });
+    let activeIndex = puzzle.activeIndex;
+    let solved = false;
+    for (const padIndex of completedIndices) {
+      const pad = pads[padIndex];
+      if (!pad) continue;
+      events.push({ type: "rune_pad_complete", padIndex, glyph: pad.glyph });
+      if (pad.glyph === puzzle.sequence[activeIndex]) {
+        pads = pads.map((candidate, i) =>
+          i === padIndex ? { ...candidate, lit: true, occupancyTicks: 0 } : candidate,
+        );
+        activeIndex += 1;
+        if (activeIndex >= puzzle.sequence.length) {
+          solved = true;
+          events.push({
+            type: "rune_solved",
+            padsLit: pads.filter((candidate) => candidate.lit).length,
+          });
+          break;
+        }
+      } else {
+        events.push({ type: "rune_error", padIndex, glyph: pad.glyph });
+        activeIndex = 0;
+        pads = pads.map((candidate) => ({ ...candidate, lit: false }));
+      }
+    }
+    puzzle = {
+      kind: "rune",
+      sequence: puzzle.sequence,
+      pads: Object.freeze(pads),
+      activeIndex,
+      solved,
+    };
+  }
+
   // 13. Damage bookkeeping: downed transitions, re-channel locks, bleed-out, i-frame decay.
   for (const player of players) {
     const actor = actors.get(player.id);
@@ -750,6 +829,10 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
       }
       if (waveBeatRemaining === null) waveBeatRemaining = ATTACK_WAVE_BEAT_TICKS;
     }
+  }
+
+  if (state.roomType === "puzzle_rune" && puzzle?.solved === true) {
+    return enterCleared();
   }
 
   credit();

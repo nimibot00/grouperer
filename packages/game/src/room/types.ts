@@ -1,4 +1,4 @@
-import type { InputFrame, PlayerStats, TeamStats } from "@grouperer/protocol";
+import type { GlyphId, InputFrame, PlayerStats, TeamStats } from "@grouperer/protocol";
 import type { PlayerSimState, StaticGeometry } from "@grouperer/sim";
 import type { ActorStatus, CombatActor } from "../actors.js";
 import type { EnemyBrain } from "../ai/enemyAi.js";
@@ -11,14 +11,31 @@ import type {
   DefendEncounterSpec,
   EncounterSpec,
   EnemyCounts,
+  PuzzleHarassEncounterSpec,
 } from "../generators/encounter.js";
 import { packSize } from "../generators/encounter.js";
 import type { LayoutSpec } from "../generators/roomTypes.js";
 import type { HearthState } from "../hearth.js";
 
-export type RoomScriptType = "attack" | "defend";
+export type RoomScriptType = "attack" | "defend" | "puzzle_rune";
 export type RoomPhase = "intro" | "active" | "cleared" | "failed";
 export type RoomFailureReason = "wipe" | "hearth_destroyed" | "time_cap";
+
+export interface RunePadRuntime {
+  readonly x: number;
+  readonly z: number;
+  readonly glyph: GlyphId;
+  readonly lit: boolean;
+  readonly occupancyTicks: number;
+}
+
+export interface RuneRoomState {
+  readonly kind: "rune";
+  readonly sequence: readonly GlyphId[];
+  readonly pads: readonly RunePadRuntime[];
+  readonly activeIndex: number;
+  readonly solved: boolean;
+}
 
 export interface ReviveAnchor {
   readonly targetId: number;
@@ -67,7 +84,7 @@ export interface RoomState {
   readonly roomType: RoomScriptType;
   readonly depth: number;
   readonly layout: LayoutSpec;
-  readonly encounter: AttackEncounterSpec | DefendEncounterSpec;
+  readonly encounter: AttackEncounterSpec | DefendEncounterSpec | PuzzleHarassEncounterSpec;
   readonly geometry: StaticGeometry;
   readonly modifiers: TeamModifiers;
   readonly maxActiveTicks: number;
@@ -87,6 +104,8 @@ export interface RoomState {
 
   readonly defendTimerTicks: number;
   readonly defendBatchCursor: number;
+  readonly puzzleBatchCursor: number;
+  readonly puzzle: RuneRoomState | null;
 
   readonly pendingSpawns: readonly PendingSpawn[];
   readonly waveIndex: number;
@@ -126,6 +145,19 @@ export type RoomObjective =
       readonly hearthMaxHp: number;
       readonly hearthX: number;
       readonly hearthZ: number;
+    }
+  | {
+      readonly kind: "rune";
+      readonly seq: readonly GlyphId[];
+      readonly activeIndex: number;
+      readonly solved: boolean;
+      readonly pads: readonly {
+        readonly x: number;
+        readonly z: number;
+        readonly glyph: GlyphId;
+        readonly lit: boolean;
+        readonly occupancyTicks: number;
+      }[];
     };
 
 export const MAX_ROOM_ACTIVE_TICKS = 45 * 60 * 20; // 45 min backstop at 20 Hz
@@ -163,6 +195,11 @@ export function pendingEnemyCount(state: RoomState): number {
       const batch = state.encounter.batches[i];
       if (batch) pending += packSize(batch.enemies);
     }
+  } else if (state.roomType === "puzzle_rune" && state.encounter.kind === "puzzle_harass") {
+    for (let i = state.puzzleBatchCursor; i < state.encounter.batches.length; i += 1) {
+      const batch = state.encounter.batches[i];
+      if (batch) pending += packSize(batch.enemies);
+    }
   }
   return pending;
 }
@@ -176,6 +213,22 @@ export function getRoomObjective(state: RoomState): RoomObjective {
       alive: aliveEnemyCount(state),
       pending: pendingEnemyCount(state),
       waveBeatTicksRemaining: state.waveBeatRemaining,
+    };
+  }
+  if (state.roomType === "puzzle_rune") {
+    const puzzle = state.puzzle;
+    return {
+      kind: "rune",
+      seq: puzzle?.sequence ?? [],
+      activeIndex: puzzle?.activeIndex ?? 0,
+      solved: puzzle?.solved ?? false,
+      pads: (puzzle?.pads ?? []).map((pad) => ({
+        x: pad.x,
+        z: pad.z,
+        glyph: pad.glyph,
+        lit: pad.lit,
+        occupancyTicks: pad.occupancyTicks,
+      })),
     };
   }
   const hearth = state.hearth;
