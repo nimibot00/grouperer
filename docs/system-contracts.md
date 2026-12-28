@@ -396,7 +396,7 @@ Ability cooldown between casts: P1 90 ticks (4.5 s), P2 80 ticks (4.0 s), P3 64 
 | --- | --- | --- |
 | **Stomp** | P1–P3 | 20-tick (1.0 s) telegraph circle radius 3.8 u centered at the target player's position at windup start. At impact: standing players within 3.8 u take 24 dmg + 9 u/s knockback. |
 | **Volley** | P1–P3 | 14-tick (0.70 s) windup; at fire, launch orbs toward the target's position in a fan: 6 orbs P1/P2, 8 orbs P3, evenly spread over 60°, speed 6.0 u/s, 12 dmg, radius 0.25, lifetime 4 s. |
-| **Shockwave** | P2–P3 | 16-tick (0.80 s) telegraph (ground ring at boss); at trigger, a ring expands from radius 2.5 u to 8.5 u at 12 u/s over 30 ticks (0.50 s). A standing player is hit once when `|dist − waveRadius| ≤ 0.45 u` while the wave is active (unless i-framed); 16 dmg + 6 u/s knockback. Players can dash through or move outside 8.5 u. |
+| **Shockwave** | P2–P3 | 16-tick (0.80 s) telegraph (ground ring at boss); at trigger, a ring expands from radius 2.5 u to 8.5 u at 12 u/s over 10 ticks (0.50 s). A standing player is hit once when `|dist − waveRadius| ≤ 0.45 u` while the wave is active (unless i-framed); 16 dmg + 6 u/s knockback. Players can dash through or move outside 8.5 u. |
 
 - Boss death ends the run in victory immediately; adds dissolve; no reward phase. Boss/enemy projectiles are removed at victory.
 

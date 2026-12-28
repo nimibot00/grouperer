@@ -116,7 +116,7 @@ const LONG_NIGHT_CONFIG: TheLongNightConfig = {
   shockwaveStartRadius: 2.5,
   shockwaveEndRadius: 8.5,
   shockwaveSpeed: 12,
-  shockwaveDurationTicks: 30,
+  shockwaveDurationTicks: 10,
   shockwaveHitBand: 0.45,
   maxSameAbilityInRow: 2,
   enemyCapForAdds: 40,
