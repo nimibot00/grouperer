@@ -85,6 +85,7 @@ function staticSweepT(
   dz: number,
   radius: number,
   geometry: StaticGeometry,
+  ignoreCircleCenter?: { readonly x: number; readonly z: number },
 ): number | null {
   let best: number | null = null;
   const { halfW, halfD } = geometry.bounds;
@@ -103,6 +104,13 @@ function staticSweepT(
     if (exitT >= 0 && exitT <= 1) best = exitT;
   }
   for (const circle of geometry.circles) {
+    if (
+      ignoreCircleCenter !== undefined &&
+      Math.abs(circle.x - ignoreCircleCenter.x) <= 1e-9 &&
+      Math.abs(circle.z - ignoreCircleCenter.z) <= 1e-9
+    ) {
+      continue;
+    }
     const t = segmentCircleT(px, pz, dx, dz, circle.x, circle.z, circle.r + radius);
     if (t !== null && (best === null || t < best)) best = t;
   }
@@ -128,7 +136,17 @@ export function stepEnemyProjectiles(params: ProjectileStepParams): ProjectileSt
     const nextX = orb.x + dx;
     const nextZ = orb.z + dz;
 
-    const staticT = staticSweepT(orb.x, orb.z, dx, dz, orb.radius, params.geometry);
+    // The Hearth is modeled as a solid static circle too; let the hearth target handle it
+    // so reaching the Hearth emits orb_hit_hearth instead of orb_hit_world.
+    const staticT = staticSweepT(
+      orb.x,
+      orb.z,
+      dx,
+      dz,
+      orb.radius,
+      params.geometry,
+      hearth !== null ? { x: hearth.x, z: hearth.z } : undefined,
+    );
     let bestT = staticT ?? Number.POSITIVE_INFINITY;
     let hit: { type: "static" | "player" | "hearth"; playerId?: number } | null =
       staticT !== null ? { type: "static" } : null;
