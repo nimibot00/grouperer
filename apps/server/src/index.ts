@@ -6,6 +6,7 @@ export * from "./config/limits.js";
 export * from "./http/cookies.js";
 export * from "./http/sessionRoute.js";
 export * from "./limits/keyedTokenBucket.js";
+export * from "./realtime/roomGateway.js";
 export * from "./realtime/socketAuth.js";
 export * from "./rooms/inputQueue.js";
 export * from "./rooms/roomCodes.js";
