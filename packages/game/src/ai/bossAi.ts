@@ -133,7 +133,7 @@ function applyPlayerHit(
   doorstopTier: number,
   knockback: { x: number; z: number } | null,
   knockbackSpeed: number,
-): { target: CombatActor; applied: number } {
+): { target: CombatActor; applied: number; doorstopBlocked: number } {
   const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
   let updated = result.target;
   const applied = result.outcome.applied;
@@ -144,7 +144,7 @@ function applyPlayerHit(
     );
     updated = { ...updated, kbX: kb.x, kbZ: kb.z };
   }
-  return { target: updated, applied };
+  return { target: updated, applied, doorstopBlocked: result.outcome.doorstopBlocked };
 }
 
 /**
@@ -328,6 +328,7 @@ export function stepBossAi(context: BossAiContext): BossAiResult {
           damage: hit.applied,
           x: player.x,
           z: player.z,
+          ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
         });
       }
     }
@@ -438,6 +439,7 @@ export function stepBossAi(context: BossAiContext): BossAiResult {
               damage: hit.applied,
               x: player.x,
               z: player.z,
+              ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
             });
           }
         }
@@ -558,6 +560,7 @@ export function stepBossAi(context: BossAiContext): BossAiResult {
         damage: hit.applied,
         x: player.x,
         z: player.z,
+        ...(hit.doorstopBlocked > 0 ? { doorstopBlocked: hit.doorstopBlocked } : {}),
       });
     }
   }

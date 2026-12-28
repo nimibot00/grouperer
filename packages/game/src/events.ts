@@ -64,6 +64,8 @@ export type GameEvent =
       readonly source: "beam" | "ally_beam";
       readonly x: number;
       readonly z: number;
+      /** Doorstop absorption credited to the target player (internal only). */
+      readonly doorstopBlocked?: number;
     }
   | {
       readonly type: "melee_hit";
@@ -72,6 +74,7 @@ export type GameEvent =
       readonly damage: number;
       readonly x: number;
       readonly z: number;
+      readonly doorstopBlocked?: number;
     }
   | {
       readonly type: "slam_telegraph";
@@ -89,6 +92,7 @@ export type GameEvent =
       readonly radius: number;
       readonly playerIds: readonly number[];
       readonly hearthHit: boolean;
+      readonly doorstopBlockedByPlayer?: Readonly<Record<number, number>>;
     }
   | {
       readonly type: "charge_telegraph";
@@ -213,6 +217,7 @@ export type GameEvent =
       readonly damage: number;
       readonly x: number;
       readonly z: number;
+      readonly doorstopBlocked?: number;
     }
   | {
       readonly type: "orb_blocked";
