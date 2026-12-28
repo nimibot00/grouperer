@@ -6,6 +6,7 @@ export * from "./ai/eliteAi.js";
 export * from "./ai/enemyAi.js";
 export * from "./balance.js";
 export * from "./bots/policies.js";
+export * from "./bots/runHeadless.js";
 export * from "./bots/types.js";
 export * from "./combat/damage.js";
 export * from "./combat/fire.js";

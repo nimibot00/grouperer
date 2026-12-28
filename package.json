@@ -21,8 +21,10 @@
     "test:coverage": "vitest run --coverage",
     "test:game": "vitest run packages/game",
     "test:gen": "vitest run packages/game/test/generators --passWithNoTests",
+    "test:runs": "vitest run packages/game/test/botsRun.test.ts",
     "test:sim": "vitest run packages/sim",
     "test:watch": "vitest",
+    "bots": "pnpm build && node scripts/bots.mjs",
     "typecheck": "tsc -b tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p apps/web/tsconfig.json",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
   },
