@@ -2,6 +2,7 @@ import type { PlayerStats } from "@grouperer/protocol";
 import { CRAWL_SPEED_MULT, DT, resolveStatic, stepPlayer, updateBrace } from "@grouperer/sim";
 import type { CombatActor } from "../actors.js";
 import { createCombatActor } from "../actors.js";
+import { stepBossAi } from "../ai/bossAi.js";
 import { applyRollerShove, stepEliteAi } from "../ai/eliteAi.js";
 import type { EnemyBrain } from "../ai/enemyAi.js";
 import { createEnemyBrain, stepEnemyAi } from "../ai/enemyAi.js";
@@ -120,6 +121,19 @@ function stepIntro(state: RoomState): RoomStepResult {
       });
     }
   }
+  if (state.roomType === "boss" && state.encounter.kind === "boss") {
+    for (const enemy of state.enemies) {
+      if (enemy.actor.kind !== "long_night") continue;
+      events.push({
+        type: "spawn",
+        enemyId: enemy.actor.id,
+        kind: enemy.actor.kind,
+        x: enemy.actor.x,
+        z: enemy.actor.z,
+        portal: 0,
+      });
+    }
+  }
   return {
     state: {
       ...state,
@@ -195,6 +209,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   let puzzleBatchCursor = state.puzzleBatchCursor;
   let puzzle = state.puzzle;
   let elite = state.elite;
+  let boss = state.boss;
 
   const sortedActors = (): CombatActor[] => [...actors.values()].sort((a, b) => a.id - b.id);
   const setActor = (actor: CombatActor): void => {
@@ -236,6 +251,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     puzzleBatchCursor,
     puzzle,
     elite,
+    boss,
     pendingSpawns: pending,
     waveIndex,
     waveStartTick,
@@ -281,6 +297,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
         enemies: [],
         projectiles: [],
         elite: null,
+        boss: null,
         pendingSpawns: [],
         reviveProgress: {},
         hitKeys: [],
@@ -729,6 +746,44 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     syncPlayerPositions();
   }
 
+  // 11c. Boss AI (The Long Night) when present, including pending add waves.
+  if (boss !== null && state.roomType === "boss" && state.encounter.kind === "boss") {
+    const bossResult = stepBossAi({
+      actors: sortedActors(),
+      boss,
+      geometry,
+      tick: t,
+      runSeed: state.seed,
+      nodeId: state.nodeId,
+      activeProjectileCount: projectiles.length,
+      nextProjectileId,
+      doorstopTier,
+    });
+    setActors(bossResult.actors);
+    boss = bossResult.boss;
+    events.push(...bossResult.events);
+    projectiles.push(...bossResult.projectileSpawns);
+    nextProjectileId = bossResult.nextProjectileId;
+    syncPlayerPositions();
+    const portalCount = state.layout.portals.length;
+    for (const summon of bossResult.summons) {
+      const portal = portalCount > 0 ? summon.waveIndex % portalCount : 0;
+      const point = state.layout.portals[portal] ?? { x: 0, z: 0 };
+      const endTick = t + SPAWN_TELEGRAPH_TICKS;
+      emitTelegraph(portal, summon.enemies, "players", endTick);
+      events.push({
+        type: "boss_summon",
+        enemyId: bossResult.boss.id,
+        portal,
+        x: point.x,
+        z: point.z,
+        count: summon.count,
+        waveIndex: summon.waveIndex,
+        endTick,
+      });
+    }
+  }
+
   // 12. Resolve collisions after enemy movement and sync positions.
   setActors(resolveActorCollisions(sortedActors(), geometry));
   syncPlayerPositions();
@@ -1157,6 +1212,10 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   // 16. Failure and clear checks.
   if (state.roomType === "defend") {
     if (hearth !== null && hearth.hp <= 0) return failRoom("hearth_destroyed");
+  }
+  // Boss death ends the room immediately in victory (adds dissolve); it beats a same-tick wipe.
+  if (state.roomType === "boss" && state.encounter.kind === "boss") {
+    if (boss === null || actors.get(boss.id)?.status !== "up") return enterCleared();
   }
   const anyStanding = players.some((player) => actors.get(player.id)?.status === "up");
   if (!anyStanding) return failRoom("wipe");

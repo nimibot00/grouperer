@@ -122,6 +122,71 @@ export type GameEvent =
       readonly orbCount: number;
     }
   | {
+      readonly type: "boss_stomp_telegraph";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly radius: number;
+      readonly endTick: number;
+    }
+  | {
+      readonly type: "boss_stomp_impact";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly radius: number;
+      readonly playerIds: readonly number[];
+    }
+  | {
+      readonly type: "boss_volley";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly orbCount: number;
+      readonly targetX: number;
+      readonly targetZ: number;
+    }
+  | {
+      readonly type: "boss_shockwave_telegraph";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly startRadius: number;
+      readonly endRadius: number;
+      readonly endTick: number;
+    }
+  | {
+      readonly type: "boss_shockwave_tick";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+      readonly radius: number;
+      readonly playerIds: readonly number[];
+    }
+  | {
+      readonly type: "boss_summon";
+      readonly enemyId: number;
+      readonly portal: number;
+      readonly x: number;
+      readonly z: number;
+      readonly count: number;
+      readonly waveIndex: number;
+      readonly endTick: number;
+    }
+  | {
+      readonly type: "boss_phase";
+      readonly enemyId: number;
+      readonly phase: 1 | 2 | 3;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
+      readonly type: "boss_death";
+      readonly enemyId: number;
+      readonly x: number;
+      readonly z: number;
+    }
+  | {
       readonly type: "hearth_damage";
       readonly amount: number;
       readonly hp: number;

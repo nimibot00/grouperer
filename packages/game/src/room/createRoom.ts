@@ -2,6 +2,8 @@ import type { StaticGeometry } from "@grouperer/sim";
 import { PLAYER_RADIUS, resolveStatic } from "@grouperer/sim";
 import type { ActorStatus, CombatActor } from "../actors.js";
 import { createCombatActor } from "../actors.js";
+import type { BossRuntimeState } from "../ai/bossAi.js";
+import { createBossRuntime } from "../ai/bossAi.js";
 import type { EliteRuntimeState } from "../ai/eliteAi.js";
 import { createEliteRuntime } from "../ai/eliteAi.js";
 import { createEnemyBrain } from "../ai/enemyAi.js";
@@ -9,9 +11,11 @@ import { BASE_PLAYER_HP, BLEEDOUT_TICKS, EMBER_START_RIM_RADIUS } from "../balan
 import { createEnemyHistory } from "../combat/history.js";
 import type { OwnedBoons } from "../content/boons.js";
 import { computeTeamModifiers } from "../content/boons.js";
+import { THE_LONG_NIGHT_CONFIG } from "../content/boss.js";
 import { ELITE_CONFIGS, scaleBossHp } from "../content/elites.js";
 import type {
   AttackEncounterSpec,
+  BossEncounterSpec,
   DefendEncounterSpec,
   EliteEncounterSpec,
   EncounterSpec,
@@ -75,12 +79,15 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     options.roomType !== "defend" &&
     options.roomType !== "puzzle_rune" &&
     options.roomType !== "puzzle_ember" &&
-    options.roomType !== "elite"
+    options.roomType !== "elite" &&
+    options.roomType !== "boss"
   ) {
     throw new RangeError(`unsupported room script type ${String(options.roomType)}`);
   }
   if (options.roomType === "elite") {
     if (options.depth !== 5) throw new RangeError("elite rooms require depth 5");
+  } else if (options.roomType === "boss") {
+    if (options.depth !== 6) throw new RangeError("boss rooms require depth 6");
   } else if (options.depth < 1 || options.depth > 4) {
     throw new RangeError("normal rooms require depth 1-4");
   }
@@ -116,11 +123,14 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
   if (options.roomType === "elite" && options.encounter.kind !== "elite") {
     throw new RangeError("elite room requires an elite encounter");
   }
-  if (options.roomType === "elite" && options.layout.bossSpawn === undefined) {
-    throw new RangeError("elite room layout requires bossSpawn");
+  if (options.roomType === "boss" && options.encounter.kind !== "boss") {
+    throw new RangeError("boss room requires a boss encounter");
   }
-  if (options.encounter.kind === "boss") {
-    throw new RangeError("boss rooms are not supported by this room script");
+  if (
+    (options.roomType === "elite" || options.roomType === "boss") &&
+    options.layout.bossSpawn === undefined
+  ) {
+    throw new RangeError(`${options.roomType} room layout requires bossSpawn`);
   }
   const maxActiveTicks = options.maxActiveTicks ?? MAX_ROOM_ACTIVE_TICKS;
   if (!Number.isInteger(maxActiveTicks) || maxActiveTicks < 0) {
@@ -142,7 +152,7 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     }
   } else if (options.encounter.kind === "defend" || options.encounter.kind === "puzzle_harass") {
     for (const batch of options.encounter.batches) checkBatchPortals([batch.portal]);
-  } else if (options.encounter.kind !== "elite") {
+  } else if (options.encounter.kind !== "elite" && options.encounter.kind !== "boss") {
     throw new RangeError("unsupported encounter kind for room script");
   }
 
@@ -200,7 +210,8 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     | AttackEncounterSpec
     | DefendEncounterSpec
     | PuzzleHarassEncounterSpec
-    | EliteEncounterSpec = options.encounter;
+    | EliteEncounterSpec
+    | BossEncounterSpec = options.encounter;
 
   let puzzle: PuzzleRoomState | null = null;
   if (options.roomType === "puzzle_rune" && options.puzzle?.kind === "rune") {
@@ -309,6 +320,28 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     elite = eliteState;
   }
 
+  let boss: BossRuntimeState | null = null;
+  if (options.roomType === "boss" && options.encounter.kind === "boss") {
+    const config = THE_LONG_NIGHT_CONFIG;
+    const spawn = options.layout.bossSpawn ?? { x: 0, z: 0 };
+    const start = resolveStatic(spawn.x, spawn.z, config.radius, geometry);
+    const maxHp = scaleBossHp(config.baseHp, options.players.length);
+    const id = nextEnemyId;
+    nextEnemyId += 1;
+    const actor: CombatActor = createCombatActor({
+      id,
+      kind: "long_night",
+      x: start.x,
+      z: start.z,
+      hp: maxHp,
+      maxHp,
+      facingX: 0,
+      facingZ: 1,
+    });
+    enemies.push({ actor, brain: createEnemyBrain(id) });
+    boss = createBossRuntime(id);
+  }
+
   return {
     seed: options.runSeed,
     nodeId: options.nodeId,
@@ -335,6 +368,7 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     puzzleBatchCursor: 0,
     puzzle,
     elite,
+    boss,
     pendingSpawns: [],
     waveIndex: 0,
     waveStartTick: 0,
