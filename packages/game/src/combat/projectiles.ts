@@ -43,6 +43,8 @@ export interface ProjectileStepParams {
   readonly actors: readonly CombatActor[];
   readonly geometry: StaticGeometry;
   readonly hearth: HearthState | null;
+  /** Team Doorstop tier (0-2) applied to orb damage to braced players. */
+  readonly doorstopTier?: number;
 }
 
 export interface ProjectileStepResult {
@@ -203,7 +205,7 @@ export function stepEnemyProjectiles(params: ProjectileStepParams): ProjectileSt
       } else if (hit.type === "player" && hit.playerId !== undefined) {
         const target = map.get(hit.playerId);
         if (target !== undefined) {
-          const result = applyOrbContact(target, orb.damage);
+          const result = applyOrbContact(target, orb.damage, params.doorstopTier ?? 0);
           if (result.consumed) {
             map.set(target.id, result.target);
             if (result.outcome?.blockedByInvulnerability) {

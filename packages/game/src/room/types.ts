@@ -1,0 +1,203 @@
+import type { InputFrame, PlayerStats, TeamStats } from "@grouperer/protocol";
+import type { PlayerSimState, StaticGeometry } from "@grouperer/sim";
+import type { ActorStatus, CombatActor } from "../actors.js";
+import type { EnemyBrain } from "../ai/enemyAi.js";
+import type { EnemyHistory } from "../combat/history.js";
+import type { EnemyProjectile } from "../combat/projectiles.js";
+import type { TeamModifiers } from "../content/modifiers.js";
+import type { GameEvent } from "../events.js";
+import type {
+  AttackEncounterSpec,
+  DefendEncounterSpec,
+  EncounterSpec,
+  EnemyCounts,
+} from "../generators/encounter.js";
+import { packSize } from "../generators/encounter.js";
+import type { LayoutSpec } from "../generators/roomTypes.js";
+import type { HearthState } from "../hearth.js";
+
+export type RoomScriptType = "attack" | "defend";
+export type RoomPhase = "intro" | "active" | "cleared" | "failed";
+export type RoomFailureReason = "wipe" | "hearth_destroyed" | "time_cap";
+
+export interface ReviveAnchor {
+  readonly targetId: number;
+  readonly x: number;
+  readonly z: number;
+}
+
+export interface RoomPlayerState {
+  readonly id: number;
+  readonly slot: number;
+  actor: CombatActor;
+  sim: PlayerSimState;
+  fireCooldown: number;
+  reviveAnchor: ReviveAnchor | null;
+  rechannelLock: number;
+  bleedoutTicks: number;
+  dashId: number;
+  wallBonkedDashId: number;
+}
+
+export interface RoomEnemyState {
+  readonly actor: CombatActor;
+  readonly brain: EnemyBrain;
+}
+
+export interface PendingSpawn {
+  readonly portal: number;
+  /** Remaining enemies waiting to materialize (decremented as the cap allows). */
+  readonly enemies: EnemyCounts;
+  readonly readyTick: number;
+  readonly focus: "hearth" | "players" | null;
+}
+
+export interface RoomPlayerStatsBook {
+  readonly [playerId: number]: PlayerStats;
+}
+
+export interface RoomStats {
+  readonly players: RoomPlayerStatsBook;
+  readonly team: TeamStats;
+}
+
+export interface RoomState {
+  readonly seed: string;
+  readonly nodeId: string;
+  readonly roomType: RoomScriptType;
+  readonly depth: number;
+  readonly layout: LayoutSpec;
+  readonly encounter: AttackEncounterSpec | DefendEncounterSpec;
+  readonly geometry: StaticGeometry;
+  readonly modifiers: TeamModifiers;
+  readonly maxActiveTicks: number;
+
+  readonly phase: RoomPhase;
+  readonly phaseTicks: number;
+  readonly tick: number;
+  readonly activeTick: number;
+  readonly activeStartTick: number;
+  readonly done: boolean;
+  readonly failureReason: RoomFailureReason | null;
+
+  readonly players: readonly RoomPlayerState[];
+  readonly enemies: readonly RoomEnemyState[];
+  readonly projectiles: readonly EnemyProjectile[];
+  readonly hearth: HearthState | null;
+
+  readonly defendTimerTicks: number;
+  readonly defendBatchCursor: number;
+
+  readonly pendingSpawns: readonly PendingSpawn[];
+  readonly waveIndex: number;
+  readonly waveStartTick: number;
+  readonly waveBatchCursor: number;
+  readonly waveBeatRemaining: number | null;
+
+  readonly nextEnemyId: number;
+  readonly nextProjectileId: number;
+  readonly enemyHistory: EnemyHistory;
+  readonly hitKeys: readonly string[];
+  readonly reviveProgress: Readonly<Record<number, number>>;
+  readonly stats: RoomStats;
+}
+
+export interface RoomStepResult {
+  readonly state: RoomState;
+  readonly events: readonly GameEvent[];
+}
+
+export type RoomInputs = ReadonlyMap<number, InputFrame>;
+
+export type RoomObjective =
+  | {
+      readonly kind: "attack";
+      readonly wave: number;
+      readonly wavesTotal: number;
+      readonly alive: number;
+      readonly pending: number;
+      readonly waveBeatTicksRemaining: number | null;
+    }
+  | {
+      readonly kind: "defend";
+      readonly timerTicks: number;
+      readonly timerTotalTicks: number;
+      readonly hearthHp: number;
+      readonly hearthMaxHp: number;
+      readonly hearthX: number;
+      readonly hearthZ: number;
+    };
+
+export const MAX_ROOM_ACTIVE_TICKS = 45 * 60 * 20; // 45 min backstop at 20 Hz
+
+export function neutralInput(viewTick = 0): InputFrame {
+  return {
+    seq: 0,
+    moveX: 0,
+    moveY: 0,
+    aimX: 0,
+    aimY: 0,
+    fire: false,
+    dash: false,
+    interact: false,
+    viewTick,
+  };
+}
+
+export function aliveEnemyCount(state: RoomState): number {
+  return state.enemies.filter((enemy) => enemy.actor.status === "up").length;
+}
+
+export function pendingEnemyCount(state: RoomState): number {
+  let pending = state.pendingSpawns.reduce((sum, spawn) => sum + packSize(spawn.enemies), 0);
+  if (state.roomType === "attack" && state.encounter.kind === "attack") {
+    const wave = state.encounter.waves[state.waveIndex];
+    if (wave) {
+      for (let i = state.waveBatchCursor; i < wave.batches.length; i += 1) {
+        const batch = wave.batches[i];
+        if (batch) pending += packSize(batch.enemies);
+      }
+    }
+  } else if (state.roomType === "defend" && state.encounter.kind === "defend") {
+    for (let i = state.defendBatchCursor; i < state.encounter.batches.length; i += 1) {
+      const batch = state.encounter.batches[i];
+      if (batch) pending += packSize(batch.enemies);
+    }
+  }
+  return pending;
+}
+
+export function getRoomObjective(state: RoomState): RoomObjective {
+  if (state.roomType === "attack" && state.encounter.kind === "attack") {
+    return {
+      kind: "attack",
+      wave: state.waveIndex + 1,
+      wavesTotal: state.encounter.waves.length,
+      alive: aliveEnemyCount(state),
+      pending: pendingEnemyCount(state),
+      waveBeatTicksRemaining: state.waveBeatRemaining,
+    };
+  }
+  const hearth = state.hearth;
+  const totalTicks =
+    state.encounter.kind === "defend" ? state.encounter.durationTicks : state.defendTimerTicks;
+  return {
+    kind: "defend",
+    timerTicks: state.defendTimerTicks,
+    timerTotalTicks: totalTicks,
+    hearthHp: hearth?.hp ?? 0,
+    hearthMaxHp: hearth?.maxHp ?? 0,
+    hearthX: hearth?.x ?? 0,
+    hearthZ: hearth?.z ?? 0,
+  };
+}
+
+export function roomHasPendingOrEnemies(state: RoomState): boolean {
+  return aliveEnemyCount(state) > 0 || pendingEnemyCount(state) > 0;
+}
+
+export function isPlayerStatusTargetable(status: ActorStatus): boolean {
+  return status === "up";
+}
+
+export type { EncounterSpec };
