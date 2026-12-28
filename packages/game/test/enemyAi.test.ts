@@ -471,6 +471,48 @@ describe("Spitter AI", () => {
     });
   });
 
+  it("focus hearth ignores the Hearth's own static circle for LOS and fires (B-023)", () => {
+    const hearth = createHearth(7, 0);
+    const geometry: StaticGeometry = {
+      bounds: { halfW: 20, halfD: 20 },
+      circles: [{ x: 7, z: 0, r: 1.1 }],
+    };
+    const sim = makeSim(
+      [player(1, 3, 0), enemy(100, "spitter", 0, 0)],
+      [createEnemyBrain(100, { focus: "hearth" })],
+      { hearth },
+    );
+    const spawned: { tick: number; vx: number; vz: number }[] = [];
+    for (let i = 0; i < 13; i += 1) {
+      const { tick, result } = step(sim, geometry);
+      if (spawned.length === 0 && result.projectileSpawns.length > 0) {
+        const orb = result.projectileSpawns[0];
+        if (orb) spawned.push({ tick, vx: orb.vx, vz: orb.vz });
+      }
+    }
+    expect(spawned).toEqual([{ tick: 12, vx: 7, vz: 0 }]);
+    expect(actorOf(sim, 1).hp).toBe(100); // still targeting the Hearth, not the closer player
+
+    // A real intervening pillar still blocks LOS to the Hearth.
+    const blockedGeometry: StaticGeometry = {
+      bounds: { halfW: 20, halfD: 20 },
+      circles: [
+        { x: 7, z: 0, r: 1.1 },
+        { x: 3.5, z: 0, r: 0.8 },
+      ],
+    };
+    const blocked = makeSim(
+      [player(1, 3, 0), enemy(100, "spitter", 0, 0)],
+      [createEnemyBrain(100, { focus: "hearth" })],
+      { hearth },
+    );
+    for (let i = 0; i < 15; i += 1) {
+      const { result } = step(blocked, blockedGeometry);
+      expect(result.projectileSpawns).toEqual([]);
+    }
+    expect(brainOf(blocked, 100).phase).toBe("approach");
+  });
+
   it("players pack focus ignores the Hearth", () => {
     const hearth = createHearth(-5, 0);
     const sim = makeSim(
