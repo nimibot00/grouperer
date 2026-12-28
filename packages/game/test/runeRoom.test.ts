@@ -8,6 +8,7 @@ import type {
   RoomState,
   RoomStepResult,
   RunePuzzleSpec,
+  RuneRoomState,
   StaticCircle,
 } from "../src/index.js";
 import {
@@ -18,6 +19,11 @@ import {
   ROOM_CLEARED_TICKS,
   stepRoom,
 } from "../src/index.js";
+
+function runeOf(state: RoomState): RuneRoomState {
+  if (state.puzzle?.kind !== "rune") throw new Error("expected rune puzzle");
+  return state.puzzle;
+}
 
 function counts(patch: Partial<EnemyCounts> = {}): EnemyCounts {
   return { gloomling: 0, skitter: 0, spitter: 0, bulwark: 0, ...patch };
@@ -118,13 +124,13 @@ describe("Rune Relay room state", () => {
     });
     expect(state.phase).toBe("active");
     expect(state.roomType).toBe("puzzle_rune");
-    expect(state.puzzle).toMatchObject({
+    expect(runeOf(state)).toMatchObject({
       kind: "rune",
       sequence: ["leaf", "moon"],
       activeIndex: 0,
       solved: false,
     });
-    expect(state.puzzle?.pads).toEqual([
+    expect(runeOf(state).pads).toEqual([
       { x: -4, z: 0, glyph: "moon", lit: false, occupancyTicks: 0 },
       { x: 0, z: 0, glyph: "leaf", lit: false, occupancyTicks: 0 },
       { x: 4, z: 0, glyph: "eye", lit: false, occupancyTicks: 0 },
@@ -153,19 +159,19 @@ describe("Rune Relay room state", () => {
       const result = advance(state);
       state = result.state;
       expect(result.events).toEqual([]);
-      expect(state.puzzle?.pads[0]?.occupancyTicks).toBe(i);
-      expect(state.puzzle?.pads[0]?.lit).toBe(false);
-      expect(state.puzzle?.activeIndex).toBe(0);
+      expect(runeOf(state).pads[0]?.occupancyTicks).toBe(i);
+      expect(runeOf(state).pads[0]?.lit).toBe(false);
+      expect(runeOf(state).activeIndex).toBe(0);
     }
     const complete = advance(state);
     state = complete.state;
     expect(complete.events).toEqual([{ type: "rune_pad_complete", padIndex: 0, glyph: "moon" }]);
-    expect(state.puzzle?.pads[0]).toMatchObject({
+    expect(runeOf(state).pads[0]).toMatchObject({
       lit: true,
       occupancyTicks: 0,
     });
-    expect(state.puzzle?.activeIndex).toBe(1);
-    expect(state.puzzle?.solved).toBe(false);
+    expect(runeOf(state).activeIndex).toBe(1);
+    expect(runeOf(state).solved).toBe(false);
     expect(getRoomObjective(state)).toMatchObject({
       kind: "rune",
       activeIndex: 1,
@@ -176,8 +182,8 @@ describe("Rune Relay room state", () => {
       const result = advance(state);
       state = result.state;
       expect(result.events).toEqual([]);
-      expect(state.puzzle?.pads[0]).toMatchObject({ lit: true, occupancyTicks: 0 });
-      expect(state.puzzle?.activeIndex).toBe(1);
+      expect(runeOf(state).pads[0]).toMatchObject({ lit: true, occupancyTicks: 0 });
+      expect(runeOf(state).activeIndex).toBe(1);
     }
   });
 
@@ -211,9 +217,9 @@ describe("Rune Relay room state", () => {
       { type: "room_clear", roomType: "puzzle_rune", tick: state.tick - 1 },
     ]);
     expect(state.phase).toBe("cleared");
-    expect(state.puzzle?.solved).toBe(true);
-    expect(state.puzzle?.activeIndex).toBe(3);
-    expect(state.puzzle?.pads.every((pad) => pad.lit)).toBe(true);
+    expect(runeOf(state).solved).toBe(true);
+    expect(runeOf(state).activeIndex).toBe(3);
+    expect(runeOf(state).pads.every((pad) => pad.lit)).toBe(true);
     expect(state.enemies).toEqual([]);
     expect(state.pendingSpawns).toEqual([]);
     expect(state.projectiles).toEqual([]);
@@ -253,8 +259,8 @@ describe("Rune Relay room state", () => {
     ]);
     expect(events.some((e) => e.type === "rune_solved")).toBe(false);
     expect(state.phase).toBe("active");
-    expect(state.puzzle).toMatchObject({ activeIndex: 0, solved: false });
-    expect(state.puzzle?.pads.every((pad) => !pad.lit)).toBe(true);
+    expect(runeOf(state)).toMatchObject({ activeIndex: 0, solved: false });
+    expect(runeOf(state).pads.every((pad) => !pad.lit)).toBe(true);
   });
 
   it("emits a single rune_error on a wrong pad and does not retrigger every tick", () => {
@@ -269,12 +275,12 @@ describe("Rune Relay room state", () => {
       const result = advance(state);
       state = result.state;
       errors += result.events.filter((e) => e.type === "rune_error").length;
-      if (i === 12) expect(state.puzzle?.pads[0]?.occupancyTicks).toBe(1);
+      if (i === 12) expect(runeOf(state).pads[0]?.occupancyTicks).toBe(1);
     }
     // Wrong pad completed at ticks 12 and 24 (two 12-tick channels while standing still).
     expect(errors).toBe(2);
-    expect(state.puzzle?.activeIndex).toBe(0);
-    expect(state.puzzle?.pads[0]?.lit).toBe(false);
+    expect(runeOf(state).activeIndex).toBe(0);
+    expect(runeOf(state).pads[0]?.lit).toBe(false);
   });
 
   it("resets occupancy when everyone leaves the pad", () => {
@@ -285,14 +291,14 @@ describe("Rune Relay room state", () => {
       sequence: ["moon"],
     });
     for (let i = 0; i < 6; i += 1) state = advance(state).state;
-    expect(state.puzzle?.pads[0]?.occupancyTicks).toBe(6);
+    expect(runeOf(state).pads[0]?.occupancyTicks).toBe(6);
     state = withPlayerPosition(state, 1, -3, 0);
     state = advance(state).state;
-    expect(state.puzzle?.pads[0]?.occupancyTicks).toBe(0);
+    expect(runeOf(state).pads[0]?.occupancyTicks).toBe(0);
     state = withPlayerPosition(state, 1, -4, 0);
     for (let i = 0; i < 11; i += 1) state = advance(state).state;
-    expect(state.puzzle?.pads[0]?.occupancyTicks).toBe(11);
-    expect(state.puzzle?.pads[0]?.lit).toBe(false);
+    expect(runeOf(state).pads[0]?.occupancyTicks).toBe(11);
+    expect(runeOf(state).pads[0]?.lit).toBe(false);
     const done = advance(state);
     state = done.state;
     expect(done.events.some((e) => e.type === "rune_solved")).toBe(true);
@@ -315,7 +321,7 @@ describe("Rune Relay room state", () => {
     });
     for (let i = 0; i < 12; i += 1) downedOnPad = advance(downedOnPad).state;
     // Player 1 is standing on the pad so it completes; players 2/3 add nothing (no speedup).
-    expect(downedOnPad.puzzle?.pads[0]?.lit).toBe(true);
+    expect(runeOf(downedOnPad).pads[0]?.lit).toBe(true);
     expect(downedOnPad.phase).toBe("cleared");
 
     let onlyDowned = makeRoom({
@@ -329,9 +335,9 @@ describe("Rune Relay room state", () => {
     });
     for (let i = 0; i < 15; i += 1) {
       onlyDowned = advance(onlyDowned).state;
-      expect(onlyDowned.puzzle?.pads[0]?.occupancyTicks).toBe(0);
+      expect(runeOf(onlyDowned).pads[0]?.occupancyTicks).toBe(0);
     }
-    expect(onlyDowned.puzzle?.pads[0]?.lit).toBe(false);
+    expect(runeOf(onlyDowned).pads[0]?.lit).toBe(false);
 
     let twoStanding = makeRoom({
       players: [
@@ -343,10 +349,10 @@ describe("Rune Relay room state", () => {
     });
     for (let i = 1; i <= 11; i += 1) {
       twoStanding = advance(twoStanding).state;
-      expect(twoStanding.puzzle?.pads[0]?.occupancyTicks).toBe(i);
+      expect(runeOf(twoStanding).pads[0]?.occupancyTicks).toBe(i);
     }
     twoStanding = advance(twoStanding).state;
-    expect(twoStanding.puzzle?.pads[0]?.lit).toBe(true);
+    expect(runeOf(twoStanding).pads[0]?.lit).toBe(true);
   });
 
   it("clears active enemies and pending harassment when solved (poof) and credits no kills", () => {
@@ -493,8 +499,8 @@ describe("generated Rune Relay integration", () => {
       puzzle,
       players: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
     });
-    expect(state.puzzle?.pads).toHaveLength(5);
-    expect(state.puzzle?.sequence).toHaveLength(4);
+    expect(runeOf(state).pads).toHaveLength(5);
+    expect(runeOf(state).sequence).toHaveLength(4);
     for (let i = 0; i < 40; i += 1) state = advance(state).state;
     expect(state.phase).toBe("active");
     const objective = getRoomObjective(state);

@@ -8,6 +8,12 @@ import {
   ATTACK_WAVE_BEAT_TICKS,
   BLEEDOUT_TICKS,
   DOORSTOP_REDUCTION_PER_TIER,
+  EMBER_DEPOSIT_RADIUS,
+  EMBER_PICKUP_LOCK_TICKS,
+  EMBER_PICKUP_RADIUS,
+  EMBER_ROLL_DISTANCE,
+  EMBER_ROLL_SPEED,
+  EMBER_ROLL_TICKS,
   MAX_ACTIVE_ENEMIES,
   REVIVE_ANCHOR_RADIUS,
   REVIVE_IFRAMES_TICKS,
@@ -39,6 +45,8 @@ import { advanceLaunches, applyDashShoves, resolveLaunchedContacts } from "../ph
 import { creditEvents } from "../stats.js";
 import { applyRoomClearRecovery } from "./recovery.js";
 import type {
+  EmberRoomState,
+  EmberRuntime,
   PendingSpawn,
   RoomEnemyState,
   RoomFailureReason,
@@ -248,6 +256,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     pending = [];
     projectiles = [];
     reviveProgress.clear();
+    if (puzzle?.kind === "ember") puzzle = { ...puzzle, embers: [] };
     events.push({ type: "room_clear", roomType: state.roomType, tick: state.tick });
     credit();
     return {
@@ -346,7 +355,10 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
       emitTelegraph(batch.portal, batch.enemies, batch.focus, t + SPAWN_TELEGRAPH_TICKS);
       defendBatchCursor += 1;
     }
-  } else if (state.roomType === "puzzle_rune" && state.encounter.kind === "puzzle_harass") {
+  } else if (
+    (state.roomType === "puzzle_rune" || state.roomType === "puzzle_ember") &&
+    state.encounter.kind === "puzzle_harass"
+  ) {
     while (puzzleBatchCursor < state.encounter.batches.length) {
       const batch = state.encounter.batches[puzzleBatchCursor];
       if (!batch) break;
@@ -357,7 +369,8 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   }
 
   const activeEnemyCap =
-    state.roomType === "puzzle_rune" && state.encounter.kind === "puzzle_harass"
+    (state.roomType === "puzzle_rune" || state.roomType === "puzzle_ember") &&
+    state.encounter.kind === "puzzle_harass"
       ? state.encounter.maxActive
       : MAX_ACTIVE_ENEMIES;
   let activeEnemyCount = sortedActors().filter(
@@ -418,6 +431,58 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   }
   pending = stillPending;
 
+  // 4b. Ember Delivery: advance rolling embers, stop at static geometry, decay pickup locks.
+  if (state.roomType === "puzzle_ember" && puzzle?.kind === "ember") {
+    const emberState = puzzle;
+    let changed = false;
+    const embers = emberState.embers.map((ember): EmberRuntime => {
+      if (ember.carrierId !== null) return ember;
+      let x = ember.x;
+      let z = ember.z;
+      let rollTicks = ember.rollTicksRemaining;
+      if (rollTicks > 0) {
+        const stepDistance = EMBER_ROLL_SPEED * DT;
+        const nx = x + ember.rollDirX * stepDistance;
+        const nz = z + ember.rollDirZ * stepDistance;
+        const resolved = resolveStatic(nx, nz, 0, geometry);
+        if (resolved.hit) {
+          x = resolved.x;
+          z = resolved.z;
+          rollTicks = 0;
+        } else {
+          x = nx;
+          z = nz;
+          rollTicks -= 1;
+        }
+      }
+      const pickupLock = Math.max(0, ember.pickupLockTicks - 1);
+      if (
+        x === ember.x &&
+        z === ember.z &&
+        rollTicks === ember.rollTicksRemaining &&
+        pickupLock === ember.pickupLockTicks
+      ) {
+        return ember;
+      }
+      changed = true;
+      return {
+        ...ember,
+        x,
+        z,
+        rollTicksRemaining: rollTicks,
+        pickupLockTicks: pickupLock,
+      };
+    });
+    if (changed) puzzle = { ...emberState, embers };
+  }
+
+  const embersCarriedNow = new Map<number, number>();
+  if (puzzle?.kind === "ember") {
+    for (const ember of puzzle.embers) {
+      if (ember.carrierId !== null) embersCarriedNow.set(ember.carrierId, ember.id);
+    }
+  }
+
   const initialStatus = new Map<number, CombatActor["status"]>();
   const initialHp = new Map<number, number>();
   const startPositions = new Map<number, { x: number; z: number }>();
@@ -451,7 +516,10 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
         dash: standing && input.dash,
       },
       geometry,
-      { moveSpeedMult: standing ? modifiers.moveSpeedMult : CRAWL_SPEED_MULT, carryEmber: false },
+      {
+        moveSpeedMult: standing ? modifiers.moveSpeedMult : CRAWL_SPEED_MULT,
+        carryEmber: standing && embersCarriedNow.has(player.id),
+      },
     );
     player.sim = step.state;
     if (step.startedDash) {
@@ -549,7 +617,10 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     const input = inputs.get(player.id) ?? neutralInput(t);
     const standing = actor.status === "up";
     const canFire =
-      standing && player.sim.dashTicksRemaining === 0 && dashingThisTick.get(player.id) !== true;
+      standing &&
+      player.sim.dashTicksRemaining === 0 &&
+      dashingThisTick.get(player.id) !== true &&
+      !embersCarriedNow.has(player.id);
     const fired = stepFireCooldown({
       cooldown: player.fireCooldown,
       canFire,
@@ -615,8 +686,28 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
   setActors(resolveActorCollisions(sortedActors(), geometry));
   syncPlayerPositions();
 
+  // Carried embers follow their carrier's authoritative position; the hitbox stays the player.
+  if (puzzle?.kind === "ember") {
+    const emberState = puzzle;
+    let embersChanged = false;
+    const synced = emberState.embers.map((ember): EmberRuntime => {
+      if (ember.carrierId === null) return ember;
+      const carrier = actors.get(ember.carrierId);
+      if (!carrier) return ember;
+      if (ember.x === carrier.x && ember.z === carrier.z) return ember;
+      embersChanged = true;
+      return { ...ember, x: carrier.x, z: carrier.z };
+    });
+    if (embersChanged) puzzle = { ...emberState, embers: synced };
+  }
+
   // 12b. Rune Relay pads: standing occupancy for 12 ticks, ordered evaluation.
-  if (state.roomType === "puzzle_rune" && puzzle !== null && !puzzle.solved) {
+  if (
+    state.roomType === "puzzle_rune" &&
+    puzzle !== null &&
+    puzzle.kind === "rune" &&
+    !puzzle.solved
+  ) {
     const standingActors = players
       .map((player) => actors.get(player.id))
       .filter((actor): actor is CombatActor => actor?.status === "up");
@@ -676,7 +767,103 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     };
   }
 
-  // 13. Damage bookkeeping: downed transitions, re-channel locks, bleed-out, i-frame decay.
+  // 13. Damage bookkeeping: downed transitions, re-channel locks, ember drops, bleed-out.
+  const damageSources = new Map<number, { x: number; z: number }>();
+  for (const event of events) {
+    if (event.type === "melee_hit") {
+      const source = actors.get(event.enemyId);
+      if (source && !damageSources.has(event.targetId)) {
+        damageSources.set(event.targetId, { x: source.x, z: source.z });
+      }
+    } else if (event.type === "slam_impact") {
+      for (const targetId of event.playerIds) {
+        if (!damageSources.has(targetId)) {
+          damageSources.set(targetId, { x: event.x, z: event.z });
+        }
+      }
+    } else if (event.type === "orb_hit_player") {
+      const source = actors.get(event.ownerId);
+      if (source && !damageSources.has(event.targetId)) {
+        damageSources.set(event.targetId, { x: source.x, z: source.z });
+      }
+    } else if (event.type === "hit" && event.source === "ally_beam") {
+      const source = actors.get(event.shooterId);
+      if (source && !damageSources.has(event.targetId)) {
+        damageSources.set(event.targetId, { x: source.x, z: source.z });
+      }
+    }
+  }
+  const dropCarriedEmber = (
+    playerId: number,
+    actor: CombatActor,
+    source?: { x: number; z: number },
+  ): void => {
+    if (puzzle?.kind !== "ember") return;
+    const emberState = puzzle;
+    const index = emberState.embers.findIndex((ember) => ember.carrierId === playerId);
+    if (index < 0) return;
+    const ember = emberState.embers[index];
+    if (!ember) return;
+    let dirX = 0;
+    let dirZ = 0;
+    let hasDirection = false;
+    if (source !== undefined) {
+      const dx = actor.x - source.x;
+      const dz = actor.z - source.z;
+      const len = Math.hypot(dx, dz);
+      if (len > 1e-9) {
+        dirX = dx / len;
+        dirZ = dz / len;
+        hasDirection = true;
+      }
+    }
+    if (!hasDirection) {
+      const len = Math.hypot(actor.facingX, actor.facingZ);
+      if (len > 1e-9) {
+        dirX = -actor.facingX / len;
+        dirZ = -actor.facingZ / len;
+        hasDirection = true;
+      }
+    }
+    if (!hasDirection) {
+      dirX = 0;
+      dirZ = 1;
+    }
+    const embers = emberState.embers.map((candidate, i) =>
+      i === index
+        ? {
+            ...candidate,
+            carrierId: null,
+            x: actor.x,
+            z: actor.z,
+            pickupLockTicks: EMBER_PICKUP_LOCK_TICKS,
+            rollTicksRemaining: EMBER_ROLL_TICKS,
+            rollDirX: dirX,
+            rollDirZ: dirZ,
+          }
+        : candidate,
+    );
+    puzzle = { ...emberState, embers };
+    events.push({
+      type: "ember_drop",
+      emberId: ember.id,
+      playerId,
+      x: actor.x,
+      z: actor.z,
+      dirX,
+      dirZ,
+    });
+    events.push({
+      type: "ember_roll",
+      emberId: ember.id,
+      x: actor.x,
+      z: actor.z,
+      dirX,
+      dirZ,
+      distance: EMBER_ROLL_DISTANCE,
+    });
+  };
+
   for (const player of players) {
     const actor = actors.get(player.id);
     if (!actor) continue;
@@ -693,13 +880,22 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
       player.rechannelLock = REVIVE_RECHANNEL_LOCK_TICKS;
       player.reviveAnchor = null;
     }
+    if (actor.hp < startHp || actor.status === "downed" || actor.status === "out") {
+      dropCarriedEmber(player.id, actor, damageSources.get(player.id));
+    }
   }
 
-  // 14. Revive channels (nearest downed ally within 2.2 u, anchor 0.4 u, no stacking).
+  // 14. Interact priority: (1) deposit matching ember → (2) revive downed ally →
+  // (3) wrong-socket rejection while carrying → (4) pick up an unlocked ember.
   const contributors = new Map<number, number[]>();
+  let workingEmber: EmberRoomState | null = puzzle?.kind === "ember" ? puzzle : null;
+  const setEmberState = (next: EmberRoomState): void => {
+    workingEmber = next;
+    puzzle = next;
+  };
   for (const player of players) {
     const actor = actors.get(player.id);
-    if (actor?.status !== "up" || player.rechannelLock > 0) {
+    if (actor?.status !== "up") {
       player.reviveAnchor = null;
       continue;
     }
@@ -708,6 +904,37 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
       player.reviveAnchor = null;
       continue;
     }
+    const carried = workingEmber?.embers.find((ember) => ember.carrierId === player.id) ?? null;
+
+    // (1) Deposit when within 1.6 u of the carried ember's matching socket.
+    if (workingEmber !== null && carried !== null) {
+      const emberState: EmberRoomState = workingEmber;
+      const socket = emberState.sockets.find((candidate) => candidate.id === carried.socketId);
+      if (
+        socket !== undefined &&
+        !socket.delivered &&
+        Math.hypot(actor.x - socket.x, actor.z - socket.z) <= EMBER_DEPOSIT_RADIUS + 1e-9
+      ) {
+        const sockets = emberState.sockets.map((candidate) =>
+          candidate.id === socket.id ? { ...candidate, delivered: true } : candidate,
+        );
+        const embers = emberState.embers.filter((ember) => ember.id !== carried.id);
+        const solved = sockets.every((candidate) => candidate.delivered);
+        setEmberState({ ...emberState, sockets, embers, solved });
+        events.push({
+          type: "ember_deposit",
+          emberId: carried.id,
+          socketId: socket.id,
+          playerId: player.id,
+          x: socket.x,
+          z: socket.z,
+        });
+        player.reviveAnchor = null;
+        continue;
+      }
+    }
+
+    // (2) Revive nearest downed ally within 2.2 u.
     let target: CombatActor | null = null;
     let bestDist = Number.POSITIVE_INFINITY;
     for (const candidate of sortedActors()) {
@@ -719,24 +946,93 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
         bestDist = dist;
       }
     }
-    if (target === null) {
-      player.reviveAnchor = null;
+    if (target !== null) {
+      if (player.rechannelLock > 0) {
+        player.reviveAnchor = null;
+        continue;
+      }
+      if (player.reviveAnchor !== null && player.reviveAnchor.targetId !== target.id) {
+        player.reviveAnchor = null;
+      }
+      if (player.reviveAnchor === null) {
+        player.reviveAnchor = { targetId: target.id, x: actor.x, z: actor.z };
+      }
+      const anchor = player.reviveAnchor;
+      if (anchor === null) continue;
+      const withinAnchor =
+        Math.hypot(actor.x - anchor.x, actor.z - anchor.z) <= REVIVE_ANCHOR_RADIUS + 1e-9;
+      if (!withinAnchor) continue;
+      const list = contributors.get(target.id) ?? [];
+      list.push(player.id);
+      contributors.set(target.id, list);
       continue;
     }
-    if (player.reviveAnchor !== null && player.reviveAnchor.targetId !== target.id) {
-      player.reviveAnchor = null;
+    player.reviveAnchor = null;
+
+    if (workingEmber !== null) {
+      const emberState: EmberRoomState = workingEmber;
+      if (carried !== null) {
+        // (3) Wrong socket: reject with a sound event, no state change.
+        let wrongSocket: EmberRoomState["sockets"][number] | null = null;
+        for (const socket of emberState.sockets) {
+          if (socket.id === carried.socketId && !socket.delivered) continue;
+          if (Math.hypot(actor.x - socket.x, actor.z - socket.z) <= EMBER_DEPOSIT_RADIUS + 1e-9) {
+            wrongSocket = socket;
+            break;
+          }
+        }
+        if (wrongSocket !== null) {
+          events.push({
+            type: "ember_wrong_socket",
+            emberId: carried.id,
+            socketId: wrongSocket.id,
+            playerId: player.id,
+            x: wrongSocket.x,
+            z: wrongSocket.z,
+          });
+        }
+        continue;
+      }
+      // (4) Pick up nearest unlocked ember within 1.4 u.
+      let pickup: EmberRuntime | null = null;
+      let bestPickupDist = Number.POSITIVE_INFINITY;
+      for (const ember of emberState.embers) {
+        if (ember.carrierId !== null || ember.pickupLockTicks > 0) continue;
+        const dist = Math.hypot(actor.x - ember.x, actor.z - ember.z);
+        if (dist > EMBER_PICKUP_RADIUS + 1e-9) continue;
+        if (
+          dist < bestPickupDist ||
+          (dist === bestPickupDist && pickup !== null && ember.id < pickup.id)
+        ) {
+          pickup = ember;
+          bestPickupDist = dist;
+        }
+      }
+      if (pickup !== null) {
+        const embers = emberState.embers.map((ember) =>
+          ember.id === pickup.id
+            ? {
+                ...ember,
+                carrierId: player.id,
+                x: actor.x,
+                z: actor.z,
+                pickupLockTicks: 0,
+                rollTicksRemaining: 0,
+                rollDirX: 0,
+                rollDirZ: 0,
+              }
+            : ember,
+        );
+        setEmberState({ ...emberState, embers });
+        events.push({
+          type: "ember_pickup",
+          emberId: pickup.id,
+          playerId: player.id,
+          x: actor.x,
+          z: actor.z,
+        });
+      }
     }
-    if (player.reviveAnchor === null) {
-      player.reviveAnchor = { targetId: target.id, x: actor.x, z: actor.z };
-    }
-    const anchor = player.reviveAnchor;
-    if (anchor === null) continue;
-    const withinAnchor =
-      Math.hypot(actor.x - anchor.x, actor.z - anchor.z) <= REVIVE_ANCHOR_RADIUS + 1e-9;
-    if (!withinAnchor) continue;
-    const list = contributors.get(target.id) ?? [];
-    list.push(player.id);
-    contributors.set(target.id, list);
   }
   for (const actor of sortedActors()) {
     if (actor.faction !== "player" || actor.status !== "downed") continue;
@@ -799,6 +1095,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
         player.reviveAnchor = null;
         player.rechannelLock = 0;
         reviveProgress.delete(player.id);
+        dropCarriedEmber(player.id, actor);
         events.push({ type: "out", playerId: player.id, x: actor.x, z: actor.z });
       }
     }
@@ -831,7 +1128,10 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     }
   }
 
-  if (state.roomType === "puzzle_rune" && puzzle?.solved === true) {
+  if (state.roomType === "puzzle_rune" && puzzle?.kind === "rune" && puzzle.solved) {
+    return enterCleared();
+  }
+  if (state.roomType === "puzzle_ember" && puzzle?.kind === "ember" && puzzle.solved) {
     return enterCleared();
   }
 
