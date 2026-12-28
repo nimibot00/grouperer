@@ -76,6 +76,7 @@ describe("event code registry", () => {
       [
         "beam",
         "bonk",
+        "dash",
         "downed",
         "hearth_damage",
         "hit",
@@ -87,12 +88,18 @@ describe("event code registry", () => {
         "orb_hit_player",
         "orb_hit_world",
         "orb_spawn",
+        "out",
         "pinball_hit",
         "revive_complete",
+        "room_clear",
+        "room_failed",
         "shove",
         "slam_impact",
         "slam_telegraph",
+        "spawn",
+        "spawn_telegraph",
         "wall_bonk",
+        "wave_start",
       ].sort(),
     );
     for (const code of Object.values(INTERNAL_EVENT_CODE)) {

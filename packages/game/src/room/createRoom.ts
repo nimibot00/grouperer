@@ -1,0 +1,199 @@
+import type { StaticGeometry } from "@grouperer/sim";
+import { PLAYER_RADIUS, resolveStatic } from "@grouperer/sim";
+import type { ActorStatus, CombatActor } from "../actors.js";
+import { createCombatActor } from "../actors.js";
+import { BASE_PLAYER_HP, BLEEDOUT_TICKS } from "../balance.js";
+import { createEnemyHistory } from "../combat/history.js";
+import type { OwnedBoons } from "../content/boons.js";
+import { computeTeamModifiers } from "../content/boons.js";
+import type {
+  AttackEncounterSpec,
+  DefendEncounterSpec,
+  EncounterSpec,
+} from "../generators/encounter.js";
+import type { LayoutSpec } from "../generators/roomTypes.js";
+import { createHearth } from "../hearth.js";
+import { createPlayerStatsBook, createTeamStatsBook } from "../stats.js";
+import {
+  MAX_ROOM_ACTIVE_TICKS,
+  type RoomPlayerState,
+  type RoomScriptType,
+  type RoomState,
+} from "./types.js";
+
+export interface RoomPlayerInit {
+  readonly id: number;
+  readonly hp?: number;
+  readonly maxHp?: number;
+  readonly status?: ActorStatus;
+  readonly facingX?: number;
+  readonly facingZ?: number;
+}
+
+export interface CreateRoomStateOptions {
+  readonly runSeed: string;
+  readonly nodeId: string;
+  readonly roomType: RoomScriptType;
+  readonly depth: number;
+  readonly layout: LayoutSpec;
+  readonly encounter: EncounterSpec;
+  /** Players in roster-slot order (slot 0 uses playerSpawns[0]). */
+  readonly players: readonly RoomPlayerInit[];
+  readonly boons?: OwnedBoons;
+  readonly maxActiveTicks?: number;
+}
+
+export function buildRoomGeometry(layout: LayoutSpec): StaticGeometry {
+  return {
+    bounds: { halfW: layout.halfW, halfD: layout.halfD },
+    circles: layout.staticCircles.map((circle) => ({ x: circle.x, z: circle.z, r: circle.r })),
+  };
+}
+
+export function createRoomState(options: CreateRoomStateOptions): RoomState {
+  if (typeof options.runSeed !== "string" || options.runSeed.length === 0) {
+    throw new RangeError("runSeed must be a non-empty string");
+  }
+  if (typeof options.nodeId !== "string") throw new RangeError("nodeId must be a string");
+  if (!Number.isInteger(options.depth) || options.depth < 1 || options.depth > 6) {
+    throw new RangeError("depth must be an integer 1-6");
+  }
+  if (options.roomType !== "attack" && options.roomType !== "defend") {
+    throw new RangeError(`unsupported room script type ${String(options.roomType)}`);
+  }
+  if (options.depth < 1 || options.depth > 4) {
+    throw new RangeError("attack/defend rooms require depth 1-4");
+  }
+  if (options.players.length < 1 || options.players.length > 4) {
+    throw new RangeError("room requires 1-4 players");
+  }
+  const ids = new Set<number>();
+  for (const player of options.players) {
+    if (!Number.isInteger(player.id) || player.id < 1 || player.id > 4) {
+      throw new RangeError(`player id must be 1-4, got ${player.id}`);
+    }
+    if (ids.has(player.id)) throw new RangeError(`duplicate player id ${player.id}`);
+    ids.add(player.id);
+  }
+  if (options.roomType === "attack" && options.encounter.kind !== "attack") {
+    throw new RangeError("attack room requires an attack encounter");
+  }
+  if (options.roomType === "defend" && options.encounter.kind !== "defend") {
+    throw new RangeError("defend room requires a defend encounter");
+  }
+  const maxActiveTicks = options.maxActiveTicks ?? MAX_ROOM_ACTIVE_TICKS;
+  if (!Number.isInteger(maxActiveTicks) || maxActiveTicks < 0) {
+    throw new RangeError("maxActiveTicks must be a non-negative integer");
+  }
+  const modifiers = computeTeamModifiers(options.boons ?? {});
+  const geometry = buildRoomGeometry(options.layout);
+  const portalCount = options.layout.portals.length;
+  const checkBatchPortals = (portals: readonly number[]): void => {
+    for (const portal of portals) {
+      if (portal < 0 || portal >= portalCount) {
+        throw new RangeError(`encounter references portal ${portal} but layout has ${portalCount}`);
+      }
+    }
+  };
+  if (options.encounter.kind === "attack") {
+    for (const wave of options.encounter.waves) {
+      for (const batch of wave.batches) checkBatchPortals([batch.portal]);
+    }
+  } else if (options.encounter.kind === "defend") {
+    for (const batch of options.encounter.batches) checkBatchPortals([batch.portal]);
+  } else {
+    throw new RangeError("unsupported encounter kind for room script");
+  }
+
+  const players: RoomPlayerState[] = options.players
+    .map((init, slot): RoomPlayerState => {
+      const status: ActorStatus = init.status ?? "up";
+      const maxHp = init.maxHp ?? BASE_PLAYER_HP + modifiers.bonusMaxHp;
+      const hp = init.hp ?? (status === "up" ? maxHp : 0);
+      const spawn = options.layout.playerSpawns[slot] ?? { x: 0, z: 0 };
+      const start = resolveStatic(spawn.x, spawn.z, PLAYER_RADIUS, geometry);
+      const facingX = init.facingX ?? 0;
+      const facingZ = init.facingZ ?? -1;
+      const actor: CombatActor = createCombatActor({
+        id: init.id,
+        kind: "player",
+        x: start.x,
+        z: start.z,
+        hp,
+        maxHp,
+        status,
+        facingX,
+        facingZ,
+      });
+      return {
+        id: init.id,
+        slot,
+        actor,
+        sim: {
+          x: start.x,
+          z: start.z,
+          facingX,
+          facingZ,
+          dashTicksRemaining: 0,
+          dashIFrameTicksRemaining: 0,
+          dashCooldownTicks: 0,
+          dashDirX: 0,
+          dashDirZ: -1,
+        },
+        fireCooldown: 0,
+        reviveAnchor: null,
+        rechannelLock: 0,
+        bleedoutTicks: status === "downed" ? BLEEDOUT_TICKS : 0,
+        dashId: 0,
+        wallBonkedDashId: 0,
+      };
+    })
+    .sort((a, b) => a.id - b.id);
+
+  let hearth = null as RoomState["hearth"];
+  if (options.roomType === "defend") {
+    if (!options.layout.hearth) throw new Error("defend layout is missing its hearth");
+    hearth = createHearth(options.layout.hearth.x, options.layout.hearth.z);
+  }
+  const encounter: AttackEncounterSpec | DefendEncounterSpec =
+    options.encounter.kind === "attack" ? options.encounter : options.encounter;
+
+  return {
+    seed: options.runSeed,
+    nodeId: options.nodeId,
+    roomType: options.roomType,
+    depth: options.depth,
+    layout: options.layout,
+    encounter,
+    geometry,
+    modifiers,
+    maxActiveTicks,
+    phase: "intro",
+    phaseTicks: 0,
+    tick: 0,
+    activeTick: 0,
+    activeStartTick: 0,
+    done: false,
+    failureReason: null,
+    players,
+    enemies: [],
+    projectiles: [],
+    hearth,
+    defendTimerTicks: encounter.kind === "defend" ? encounter.durationTicks : 0,
+    defendBatchCursor: 0,
+    pendingSpawns: [],
+    waveIndex: 0,
+    waveStartTick: 0,
+    waveBatchCursor: 0,
+    waveBeatRemaining: null,
+    nextEnemyId: 100,
+    nextProjectileId: 1,
+    enemyHistory: createEnemyHistory(),
+    hitKeys: [],
+    reviveProgress: {},
+    stats: {
+      players: createPlayerStatsBook(players.map((p) => p.id)),
+      team: createTeamStatsBook(),
+    },
+  };
+}

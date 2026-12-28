@@ -1,4 +1,6 @@
-/** Internal authoritative gameplay events. Stamped with tick and mapped to protocol tuples by the frame builder. */
+import type { ActorKind } from "./actors.js";
+
+/** Internal authoritative gameplay events (mapped to wire codes in content/events.ts). */
 export type GameEvent =
   | {
       readonly type: "bonk";
@@ -139,11 +141,34 @@ export type GameEvent =
       readonly z: number;
     }
   | {
-      readonly type: "downed";
+      readonly type: "spawn_telegraph";
+      readonly portal: number;
+      readonly x: number;
+      readonly z: number;
+      readonly endTick: number;
+      readonly count: number;
+    }
+  | {
+      readonly type: "spawn";
+      readonly enemyId: number;
+      readonly kind: ActorKind;
+      readonly x: number;
+      readonly z: number;
+      readonly portal: number;
+    }
+  | { readonly type: "wave_start"; readonly waveIndex: number; readonly wavesTotal: number }
+  | {
+      readonly type: "dash";
       readonly playerId: number;
       readonly x: number;
       readonly z: number;
+      readonly dirX: number;
+      readonly dirZ: number;
     }
+  | { readonly type: "downed"; readonly playerId: number; readonly x: number; readonly z: number }
+  | { readonly type: "out"; readonly playerId: number; readonly x: number; readonly z: number }
+  | { readonly type: "room_clear"; readonly roomType: string; readonly tick: number }
+  | { readonly type: "room_failed"; readonly reason: string; readonly tick: number }
   | {
       readonly type: "revive_complete";
       readonly reviverId: number;

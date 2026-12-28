@@ -53,6 +53,10 @@ export function creditEvent(stats: PlayerStatsBook, team: TeamStats, event: Game
       }
       break;
     }
+    case "hearth_damage": {
+      team.hearthDamageTaken += event.amount;
+      break;
+    }
     case "downed": {
       const player = stats[event.playerId];
       if (player) player.downs += 1;

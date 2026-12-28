@@ -78,6 +78,8 @@ export interface EnemyAiContext {
   readonly activeProjectileCount: number;
   /** Next deterministic projectile id to allocate. */
   readonly nextProjectileId: number;
+  /** Team Doorstop tier (0-2) applied to enemy melee/slam damage to braced players. */
+  readonly doorstopTier?: number;
 }
 
 export interface EnemyAiResult {
@@ -207,8 +209,9 @@ function faceToward(actor: CombatActor, tx: number, tz: number): CombatActor {
 function applyPlayerDamage(
   target: CombatActor,
   rawDamage: number,
+  doorstopTier = 0,
 ): { target: CombatActor; applied: number; blocked: boolean } {
-  const result = applyDamage(target, { rawDamage, source: "enemy" });
+  const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
   return {
     target: result.target,
     applied: result.outcome.applied,
@@ -350,7 +353,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
             } else {
               const player = map.get(target.id);
               if (player !== undefined) {
-                const hit = applyPlayerDamage(player, melee.damagePlayer);
+                const hit = applyPlayerDamage(player, melee.damagePlayer, context.doorstopTier);
                 map.set(player.id, hit.target);
                 if (hit.applied > 0) {
                   events.push({
@@ -398,7 +401,11 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
           ) {
             continue;
           }
-          const hit = applyPlayerDamage(candidate, BULWARK_CONFIG.slamDamagePlayer);
+          const hit = applyPlayerDamage(
+            candidate,
+            BULWARK_CONFIG.slamDamagePlayer,
+            context.doorstopTier,
+          );
           let updated = hit.target;
           if (hit.applied > 0) {
             const away = normalize(candidate.x - anchorX, candidate.z - anchorZ) ?? { x: 1, z: 0 };

@@ -149,10 +149,11 @@ export function applyDamage(target: Readonly<CombatActor>, options: DamageOption
 export function applyOrbContact(
   target: Readonly<CombatActor>,
   rawDamage: number,
+  doorstopTier = 0,
 ): OrbContactResult {
   if (target.faction !== "player" || target.status !== "up") {
     return { target, consumed: false, outcome: null };
   }
-  const result = applyDamage(target, { rawDamage, source: "enemy" });
+  const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
   return { target: result.target, consumed: true, outcome: result.outcome };
 }
