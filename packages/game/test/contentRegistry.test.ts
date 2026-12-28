@@ -1,3 +1,4 @@
+import { DT } from "@grouperer/sim";
 import { describe, expect, it } from "vitest";
 import {
   ACTOR_STATS,
@@ -280,7 +281,7 @@ describe("boss config matches C6 §4", () => {
       shockwaveStartRadius: 2.5,
       shockwaveEndRadius: 8.5,
       shockwaveSpeed: 12,
-      shockwaveDurationTicks: 30,
+      shockwaveDurationTicks: 10,
       shockwaveHitBand: 0.45,
       maxSameAbilityInRow: 2,
       enemyCapForAdds: 40,
@@ -331,6 +332,14 @@ describe("boss config matches C6 §4", () => {
     });
     expect(BOSS_CONFIGS.long_night).toBe(THE_LONG_NIGHT_CONFIG);
     expect(ACTOR_STATS.long_night.maxHp).toBe(THE_LONG_NIGHT_CONFIG.baseHp);
+  });
+
+  it("keeps the Shockwave expansion consistent at 20 Hz (B-025)", () => {
+    const config = THE_LONG_NIGHT_CONFIG;
+    expect(config.shockwaveDurationTicks).toBe(10);
+    expect(
+      config.shockwaveStartRadius + config.shockwaveSpeed * DT * config.shockwaveDurationTicks,
+    ).toBeCloseTo(config.shockwaveEndRadius, 10);
   });
 
   it("bossPhaseFor uses >66% P1, 66-33% P2, <33% P3", () => {
