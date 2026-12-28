@@ -19,6 +19,7 @@ export * from "./content/events.js";
 export * from "./content/hearth.js";
 export * from "./content/modifiers.js";
 export * from "./content/puzzle.js";
+export * from "./content/rewards.js";
 export * from "./content/rooms.js";
 export * from "./events.js";
 export * from "./generators/encounter.js";
