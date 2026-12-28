@@ -12,4 +12,9 @@ export const SERVER_LIMITS = {
   sessionReplacedDisconnectMs: 100,
   /** RoomService wall-clock lifecycle sweep cadence (votes, graces, caps). */
   roomSweepIntervalMs: 250,
+  /** RoomRunner fixed-step loop parameters (C8 section 1). */
+  runnerIntervalMs: 25,
+  runnerTickMs: 50,
+  runnerMaxAccumulatorMs: 250,
+  runnerMaxTicksPerWake: 5,
 } as const;
