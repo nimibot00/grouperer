@@ -82,6 +82,9 @@ export const INTERNAL_EVENT_CODE: Readonly<Record<GameEvent["type"], GameEventCo
     out: "out",
     room_clear: "room_clear",
     room_failed: "room_failed",
+    rune_pad_complete: "rune_pad_complete",
+    rune_error: "rune_error",
+    rune_solved: "rune_solved",
     revive_complete: "revive_complete",
     kill: "kill",
   });

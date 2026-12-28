@@ -1,3 +1,4 @@
+import type { GlyphId } from "@grouperer/protocol";
 import type { ActorKind } from "./actors.js";
 
 /** Internal authoritative gameplay events (mapped to wire codes in content/events.ts). */
@@ -169,6 +170,9 @@ export type GameEvent =
   | { readonly type: "out"; readonly playerId: number; readonly x: number; readonly z: number }
   | { readonly type: "room_clear"; readonly roomType: string; readonly tick: number }
   | { readonly type: "room_failed"; readonly reason: string; readonly tick: number }
+  | { readonly type: "rune_pad_complete"; readonly padIndex: number; readonly glyph: GlyphId }
+  | { readonly type: "rune_error"; readonly padIndex: number; readonly glyph: GlyphId }
+  | { readonly type: "rune_solved"; readonly padsLit: number }
   | {
       readonly type: "revive_complete";
       readonly reviverId: number;
