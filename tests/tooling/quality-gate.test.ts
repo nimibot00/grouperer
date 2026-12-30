@@ -16,7 +16,7 @@ describe("quality gate", () => {
     expect(rootPackage.scripts?.lint).toBe("biome check .");
   });
 
-  it("wires formatting, lint, typecheck, tests and build into pnpm verify", () => {
+  it("wires formatting, lint, typecheck, tests, build, budgets and boundaries into pnpm verify", () => {
     const verify = rootPackage.scripts?.verify ?? "";
     for (const step of [
       "pnpm format:check",
@@ -24,8 +24,16 @@ describe("quality gate", () => {
       "pnpm typecheck",
       "pnpm test",
       "pnpm build",
+      "pnpm check:boundaries",
+      "pnpm check:budgets",
+      "pnpm check:frame-budget",
     ]) {
       expect(verify).toContain(step);
     }
+  });
+
+  it("exposes load smoke and E2E scripts for CI", () => {
+    expect(rootPackage.scripts?.["load:smoke"]).toBe("node scripts/load-smoke.mjs");
+    expect(rootPackage.scripts?.["test:e2e"]).toBe("pnpm build:e2e && playwright test");
   });
 });

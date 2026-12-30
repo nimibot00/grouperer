@@ -45,7 +45,7 @@
 | SEC-CSWSH-01 | Origin allowlist on HTTP + handshake, cookie flags; CSP/headers | `sessionHttp.test.ts`, `socketAuth.test.ts`, `securityPrimitives.test.ts`, `httpHardening.test.ts` (CSP/security headers) |
 | SEC-DOS-01 | Frame/transport caps, rate limits, room/entity caps | `sessionHttp.test.ts`, `socketAuth.test.ts`, `securityLimits.test.ts` (session/input/command/join rate limits, active-room cap, 8 KB buffer close), `fullRunIntegration.test.ts` (frame/event/snapshot budgets) |
 | SEC-XSS-01 | Name validation, escaping, CSP | Protocol name validation tests (`packages/protocol/test/*`), `httpHardening.test.ts` CSP/static serving |
-| SEC-BOUNDARY-01 | Web never imports game/server | CI boundary check pending F-056 |
+| SEC-BOUNDARY-01 | Web never imports game/server | `scripts/check-boundaries.mjs` (runs in `pnpm verify`/CI; scans web package deps + source imports), Playwright lazy-chunk check (`tests/e2e/run.spec.ts`) |
 | SEC-SUPPLY-01 | Frozen lockfile, production audit, pinned actions | `.github/workflows/ci.yml` |
 
 ## Integration test tools
