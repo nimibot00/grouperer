@@ -4,6 +4,9 @@ import { defineConfig } from "vitest/config";
 const fromRoot = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 
 export default defineConfig({
+  define: {
+    __E2E_BUILD__: "false",
+  },
   resolve: {
     alias: {
       "@grouperer/protocol": fromRoot("./packages/protocol/src/index.ts"),

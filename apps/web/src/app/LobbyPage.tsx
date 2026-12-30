@@ -102,7 +102,10 @@ export function LobbyPage({
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
+    <main
+      data-testid="screen-lobby"
+      className="mx-auto flex min-h-dvh w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6"
+    >
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-[0.25em] text-lantern-400 uppercase">
@@ -187,7 +190,7 @@ export function LobbyPage({
                         ) : null}
                         <span
                           className={
-                            player.connected ? "text-teal-300" : "text-slate-500 line-through"
+                            player.connected ? "text-teal-300" : "text-slate-400 line-through"
                           }
                         >
                           {player.connected ? "Connected" : "Offline"}
@@ -214,7 +217,7 @@ export function LobbyPage({
             {Array.from({ length: emptySlots }, (_, index) => (
               <li
                 key={`empty-${String(index)}`}
-                className="flex min-h-14 items-center rounded-xl border border-dashed border-night-700 px-3 text-sm text-slate-500"
+                className="flex min-h-14 items-center rounded-xl border border-dashed border-night-700 px-3 text-sm text-slate-400"
               >
                 Waiting for a Grouperer…
               </li>

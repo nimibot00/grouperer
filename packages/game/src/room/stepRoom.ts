@@ -36,6 +36,7 @@ import type { EnemyProjectile } from "../combat/projectiles.js";
 import { stepEnemyProjectiles } from "../combat/projectiles.js";
 import { reviveTicksFor } from "../content/boons.js";
 import type { EnemyKindForContent } from "../content/enemyKinds.js";
+import { fastBalance } from "../content/fastBalance.js";
 import type { TeamModifiers } from "../content/modifiers.js";
 import type { GameEvent } from "../events.js";
 import type { EnemyCounts } from "../generators/encounter.js";
@@ -87,7 +88,8 @@ function stepIntro(state: RoomState): RoomStepResult {
   const events: GameEvent[] = [];
   const phaseTicks = state.phaseTicks + 1;
   const tick = state.tick + 1;
-  if (phaseTicks < ROOM_INTRO_TICKS) {
+  const introTicks = fastBalance()?.introTicks ?? ROOM_INTRO_TICKS;
+  if (phaseTicks < introTicks) {
     return { state: { ...state, phaseTicks, tick }, events };
   }
   const players = state.players.map((player) =>
@@ -154,7 +156,11 @@ function stepIntro(state: RoomState): RoomStepResult {
 
 function stepTerminal(state: RoomState): RoomStepResult {
   if (state.done) return { state, events: [] };
-  const limit = state.phase === "cleared" ? ROOM_CLEARED_TICKS : ROOM_FAILED_TICKS;
+  const fast = fastBalance();
+  const limit =
+    state.phase === "cleared"
+      ? (fast?.clearedTicks ?? ROOM_CLEARED_TICKS)
+      : (fast?.failedTicks ?? ROOM_FAILED_TICKS);
   const phaseTicks = state.phaseTicks + 1;
   return {
     state: {
@@ -440,7 +446,11 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
       nextEnemyId += 1;
       const actor = createCombatActor({ id, kind, x: portalPoint.x, z: portalPoint.z });
       const clamped = resolveStatic(actor.x, actor.z, actor.radius, geometry);
-      const placed: CombatActor = { ...actor, x: clamped.x, z: clamped.z };
+      const fast = fastBalance();
+      const placed: CombatActor =
+        fast !== null
+          ? { ...actor, x: clamped.x, z: clamped.z, hp: fast.weakEnemyHp, maxHp: fast.weakEnemyHp }
+          : { ...actor, x: clamped.x, z: clamped.z };
       const focus: "players" | "hearth" =
         state.roomType === "defend"
           ? kind === "skitter"
@@ -972,7 +982,7 @@ function stepActive(state: RoomState, inputs: RoomInputs): RoomStepResult {
     const startStatus = initialStatus.get(player.id) ?? actor.status;
     const startHp = initialHp.get(player.id) ?? actor.hp;
     if (startStatus === "up" && actor.status === "downed") {
-      player.bleedoutTicks = BLEEDOUT_TICKS;
+      player.bleedoutTicks = fastBalance()?.bleedoutTicks ?? BLEEDOUT_TICKS;
       player.reviveAnchor = null;
       player.rechannelLock = 0;
       reviveProgress.delete(player.id);

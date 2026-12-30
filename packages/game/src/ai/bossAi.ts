@@ -6,6 +6,7 @@ import { applyDamage } from "../combat/damage.js";
 import type { EnemyProjectile } from "../combat/projectiles.js";
 import type { BossAbilityKind, BossPhase } from "../content/boss.js";
 import { bossPhaseFor, THE_LONG_NIGHT_CONFIG } from "../content/boss.js";
+import { fastBalance } from "../content/fastBalance.js";
 import type { GameEvent } from "../events.js";
 import type { EnemyCounts } from "../generators/encounter.js";
 import { clampKnockback } from "../physics/collision.js";
@@ -38,6 +39,7 @@ export interface BossRuntimeState {
 }
 
 export function createBossRuntime(id: number): BossRuntimeState {
+  const fast = fastBalance();
   return {
     kind: "long_night",
     id,
@@ -45,7 +47,12 @@ export function createBossRuntime(id: number): BossRuntimeState {
     hpPhase: 1,
     ability: null,
     windupTicksRemaining: 0,
-    cooldownTicks: 0,
+    cooldownTicks:
+      fast === null
+        ? 0
+        : Math.round(
+            THE_LONG_NIGHT_CONFIG.abilityCooldownTicksByPhase[1] * fast.eliteBossTimerMult,
+          ),
     targetId: null,
     anchorX: 0,
     anchorZ: 0,
@@ -134,7 +141,9 @@ function applyPlayerHit(
   knockback: { x: number; z: number } | null,
   knockbackSpeed: number,
 ): { target: CombatActor; applied: number; doorstopBlocked: number } {
-  const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
+  const fast = fastBalance();
+  const scaled = fast === null ? rawDamage : Math.round(rawDamage * fast.enemyDamageMult);
+  const result = applyDamage(target, { rawDamage: scaled, source: "enemy", doorstopTier });
   let updated = result.target;
   const applied = result.outcome.applied;
   if (applied > 0 && knockback !== null && knockbackSpeed > 0) {

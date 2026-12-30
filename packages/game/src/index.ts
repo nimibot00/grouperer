@@ -19,6 +19,7 @@ export * from "./content/elites.js";
 export * from "./content/enemies.js";
 export * from "./content/enemyKinds.js";
 export * from "./content/events.js";
+export * from "./content/fastBalance.js";
 export * from "./content/hearth.js";
 export * from "./content/modifiers.js";
 export * from "./content/puzzle.js";

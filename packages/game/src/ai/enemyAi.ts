@@ -11,6 +11,7 @@ import {
   SKITTER_CONFIG,
   SPITTER_CONFIG,
 } from "../content/enemies.js";
+import { fastBalance } from "../content/fastBalance.js";
 import type { GameEvent } from "../events.js";
 import type { HearthState } from "../hearth.js";
 import { damageHearth } from "../hearth.js";
@@ -211,7 +212,9 @@ function applyPlayerDamage(
   rawDamage: number,
   doorstopTier = 0,
 ): { target: CombatActor; applied: number; blocked: boolean; doorstopBlocked: number } {
-  const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
+  const fast = fastBalance();
+  const scaled = fast === null ? rawDamage : Math.round(rawDamage * fast.enemyDamageMult);
+  const result = applyDamage(target, { rawDamage: scaled, source: "enemy", doorstopTier });
   return {
     target: result.target,
     applied: result.outcome.applied,
@@ -266,7 +269,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
         vx,
         vz,
         radius: SPITTER_CONFIG.orbRadius,
-        damage: SPITTER_CONFIG.orbDamage,
+        damage: SPITTER_CONFIG.orbDamage * (fastBalance()?.enemyDamageMult ?? 1),
         ttlTicks: SPITTER_CONFIG.orbTtlTicks,
       });
       events.push({
@@ -510,7 +513,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
         };
         currentActor = { ...currentActor, facingX: aim.x, facingZ: aim.z };
       } else if (dir !== null) {
-        const step = SPITTER_CONFIG.speed * DT;
+        const step = SPITTER_CONFIG.speed * DT * (fastBalance()?.enemySpeedMult ?? 1);
         if (dist < SPITTER_CONFIG.minRange - RANGE_EPSILON) {
           currentActor = {
             ...currentActor,
@@ -571,7 +574,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
       } else if (!inSlamReach) {
         const dir = normalize(dx, dz);
         if (dir !== null) {
-          const step = BULWARK_CONFIG.speed * DT;
+          const step = BULWARK_CONFIG.speed * DT * (fastBalance()?.enemySpeedMult ?? 1);
           currentActor = {
             ...currentActor,
             x: currentActor.x + dir.x * step,
@@ -608,7 +611,7 @@ export function stepEnemyAi(context: EnemyAiContext): EnemyAiResult {
       } else {
         const dir = normalize(dx, dz);
         if (dir !== null) {
-          const step = melee.speed * DT;
+          const step = melee.speed * DT * (fastBalance()?.enemySpeedMult ?? 1);
           currentActor = {
             ...currentActor,
             x: currentActor.x + dir.x * step,

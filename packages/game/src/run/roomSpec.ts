@@ -1,3 +1,4 @@
+import { fastBalance } from "../content/fastBalance.js";
 import type { EncounterSpec } from "../generators/encounter.js";
 import { generateEncounterSpec } from "../generators/encounter.js";
 import type { MapNode, RoomType } from "../generators/map.js";
@@ -61,7 +62,7 @@ export function generateRunRoomSpec(
     depth: node.layer,
     playerCount,
   });
-  const encounter = generateEncounterSpec({
+  const generatedEncounter = generateEncounterSpec({
     runSeed,
     nodeId: node.id,
     kind: encounterKind,
@@ -71,6 +72,72 @@ export function generateRunRoomSpec(
     ...(node.eliteKind !== undefined && node.type === "elite" ? { eliteKind: node.eliteKind } : {}),
     ...(node.type === "boss" ? { bossKind: "long_night" as const } : {}),
   });
+  let encounter: EncounterSpec = generatedEncounter;
+  let puzzle = layoutResult.puzzle;
+  const fast = fastBalance();
+  if (fast !== null) {
+    if (encounter.kind === "attack") {
+      encounter = {
+        kind: "attack",
+        waves: [
+          {
+            waveIndex: 0,
+            batches: [
+              {
+                portal: 0,
+                atTick: 0,
+                enemies: {
+                  gloomling: fast.attackEnemyCount,
+                  skitter: 0,
+                  spitter: 0,
+                  bulwark: 0,
+                },
+              },
+            ],
+          },
+        ],
+      };
+    } else if (encounter.kind === "defend") {
+      encounter = {
+        kind: "defend",
+        durationTicks: fast.defendDurationTicks,
+        batches: [
+          {
+            portal: 0,
+            atTick: 0,
+            focus: "hearth",
+            enemies: {
+              gloomling: fast.defendEnemyCount,
+              skitter: 0,
+              spitter: 0,
+              bulwark: 0,
+            },
+          },
+        ],
+      };
+    } else if (encounter.kind === "puzzle_harass") {
+      encounter = {
+        kind: "puzzle_harass",
+        maxActive: Math.max(1, fast.harassEnemyCount),
+        batches: Array.from({ length: fast.harassBatchCount }, (_, index) => ({
+          portal: 0,
+          atTick: index * fast.harassIntervalTicks,
+          enemies: {
+            gloomling: fast.harassEnemyCount,
+            skitter: 0,
+            spitter: 0,
+            bulwark: 0,
+          },
+        })),
+      };
+    }
+    if (puzzle?.kind === "rune") {
+      puzzle = {
+        ...puzzle,
+        sequence: Object.freeze(puzzle.sequence.slice(0, fast.runeSequenceLength)),
+      };
+    }
+  }
   return {
     nodeId: node.id,
     title: node.name,
@@ -79,6 +146,6 @@ export function generateRunRoomSpec(
     roomType: layoutKind,
     layout: layoutResult.layout,
     encounter,
-    ...(layoutResult.puzzle !== undefined ? { puzzle: layoutResult.puzzle } : {}),
+    ...(puzzle !== undefined ? { puzzle } : {}),
   };
 }

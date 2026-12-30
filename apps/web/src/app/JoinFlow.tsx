@@ -51,7 +51,7 @@ function NameField({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error !== undefined}
         aria-describedby={error !== undefined ? "name-error" : undefined}
-        className="min-h-11 rounded-lg border border-night-700 bg-night-900 px-3 text-base text-parchment-50 placeholder:text-slate-500"
+        className="min-h-11 rounded-lg border border-night-700 bg-night-900 px-3 text-base text-parchment-50 placeholder:text-slate-400"
         placeholder="Lantern keeper"
       />
       {error !== undefined ? (
@@ -173,7 +173,7 @@ export function LandingPage({
               onChange={(event) => setCode(formatCode(event.target.value))}
               aria-invalid={codeError !== undefined}
               aria-describedby={codeError !== undefined ? "code-error" : undefined}
-              className="min-h-11 rounded-lg border border-night-700 bg-night-900 px-3 font-mono text-base tracking-[0.25em] text-parchment-50 uppercase placeholder:tracking-normal placeholder:text-slate-500"
+              className="min-h-11 rounded-lg border border-night-700 bg-night-900 px-3 font-mono text-base tracking-[0.25em] text-parchment-50 uppercase placeholder:tracking-normal placeholder:text-slate-400"
               placeholder="ABCDEF"
             />
             {codeError !== undefined ? (

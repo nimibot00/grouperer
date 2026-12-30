@@ -38,6 +38,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     secureCookies: overrides.secureCookies ?? nodeEnv === "production",
     sessionTtlMs: overrides.sessionTtlMs ?? base.sessionTtlMs,
     sessionSweepIntervalMs: overrides.sessionSweepIntervalMs ?? 0,
+    e2eFastBalance: overrides.e2eFastBalance ?? base.e2eFastBalance,
   };
 }
 

@@ -13,6 +13,7 @@ import type { OwnedBoons } from "../content/boons.js";
 import { computeTeamModifiers } from "../content/boons.js";
 import { THE_LONG_NIGHT_CONFIG } from "../content/boss.js";
 import { ELITE_CONFIGS, scaleBossHp } from "../content/elites.js";
+import { fastBalance } from "../content/fastBalance.js";
 import type {
   AttackEncounterSpec,
   BossEncounterSpec,
@@ -284,7 +285,8 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     const config = ELITE_CONFIGS[eliteKind];
     const spawn = options.layout.bossSpawn ?? { x: 0, z: 0 };
     const start = resolveStatic(spawn.x, spawn.z, config.radius, geometry);
-    const maxHp = scaleBossHp(config.baseHp, options.players.length);
+    const fast = fastBalance();
+    const maxHp = fast !== null ? fast.eliteHp : scaleBossHp(config.baseHp, options.players.length);
     const id = nextEnemyId;
     nextEnemyId += 1;
     let eliteState: EliteRuntimeState;
@@ -325,7 +327,8 @@ export function createRoomState(options: CreateRoomStateOptions): RoomState {
     const config = THE_LONG_NIGHT_CONFIG;
     const spawn = options.layout.bossSpawn ?? { x: 0, z: 0 };
     const start = resolveStatic(spawn.x, spawn.z, config.radius, geometry);
-    const maxHp = scaleBossHp(config.baseHp, options.players.length);
+    const fast = fastBalance();
+    const maxHp = fast !== null ? fast.bossHp : scaleBossHp(config.baseHp, options.players.length);
     const id = nextEnemyId;
     nextEnemyId += 1;
     const actor: CombatActor = createCombatActor({

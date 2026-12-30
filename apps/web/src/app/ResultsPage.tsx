@@ -91,7 +91,10 @@ export function ResultsPage({
   const victory = results.outcome === "victory";
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-5 px-3 py-6 sm:px-6">
+    <main
+      data-testid="screen-results"
+      className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-5 px-3 py-6 sm:px-6"
+    >
       <header
         className={`rounded-2xl border p-5 text-center ${
           victory ? "border-lantern-400/70 bg-lantern-400/10" : "border-danger-400/60 bg-red-950/30"

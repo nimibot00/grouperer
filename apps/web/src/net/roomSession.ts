@@ -9,6 +9,8 @@ import { InputSampler, modifiersForCurrentFrame, type RawInputSample } from "./i
 import { geometryFromRoomScene } from "./prediction.js";
 import type { NetStore } from "./store.js";
 
+export type AutopilotProvider = (snapshot: RoomSnapshot, frame: GameFrame) => RawInputSample | null;
+
 export interface RoomSessionOptions {
   readonly store: NetStore;
   readonly sendInput?: (frame: InputFrame) => void;
@@ -30,6 +32,7 @@ export class RoomSession {
   private readonly scheduleFrame: (callback: (timeMs: number) => void) => number;
   private readonly cancelFrame: (handle: number) => void;
   private aimResolver: AimResolver | null = null;
+  private autopilot: AutopilotProvider | null = null;
   private unsubscribeFrames: (() => void) | null = null;
   private rafHandle: number | null = null;
   private lastFrameTimeMs: number | null = null;
@@ -54,6 +57,11 @@ export class RoomSession {
 
   setAimResolver(resolver: AimResolver | null): void {
     this.aimResolver = resolver;
+  }
+
+  /** E2E build-only automation hook: still produces ordinary server-validated input intents. */
+  setAutopilot(provider: AutopilotProvider | null): void {
+    this.autopilot = provider;
   }
 
   /** Build a pointer→ground resolver from a camera ray function supplied by the R3F camera. */
@@ -165,6 +173,15 @@ export class RoomSession {
     if (localTuple === undefined) return null;
     const status = localTuple[7];
     if (status === 2) return null;
+    if (this.autopilot !== null) {
+      if (this.controller.isBlocked()) return null;
+      const automated = this.autopilot(snapshot, latest);
+      if (automated === null) return null;
+      if (status === 1) {
+        return { ...automated, fire: false, dash: false, interact: false };
+      }
+      return automated;
+    }
     const raw = this.controller.sampleRaw(this.sampler.getPredictedState(), this.resolveAim());
     if (raw === null) return null;
     if (status === 1) {

@@ -16,6 +16,7 @@ import {
 } from "@grouperer/protocol";
 import type { BoonId, OwnedBoons } from "../content/boons.js";
 import { BOON_IMMEDIATE_HP_PER_PICK, ownedBoonList } from "../content/boons.js";
+import { fastBalance } from "../content/fastBalance.js";
 import { generateBoonOffer, pickBoon } from "../content/rewards.js";
 import { RUN_CONFIG } from "../content/run.js";
 import type { MapNode, MapSpec } from "../generators/map.js";
@@ -340,7 +341,7 @@ function openMapPhase(state: RunState, nowMs: number): RunState {
     "map",
     reachable,
     nowMs,
-    nowMs + RUN_CONFIG.voteDeadlineMs,
+    nowMs + (fastBalance()?.voteDeadlineMs ?? RUN_CONFIG.voteDeadlineMs),
   );
   return {
     ...state,
@@ -471,7 +472,7 @@ function finalizeRoomEnd(state: RunState, roomState: RoomState, nowMs: number): 
     "reward",
     offer,
     nowMs,
-    nowMs + RUN_CONFIG.voteDeadlineMs,
+    nowMs + (fastBalance()?.voteDeadlineMs ?? RUN_CONFIG.voteDeadlineMs),
   );
   return {
     ...base,
@@ -682,7 +683,10 @@ function commandGameStart(state: RunState, playerId: string, nowMs: number): Run
     return fail(state, "INVALID_STATE");
   }
   const runCounter = state.runCounter + 1;
-  const seed = state.presetSeed ?? generateRunSeed(state.roomCode, nowMs, runCounter);
+  const fast = fastBalance();
+  const seed =
+    state.presetSeed ??
+    (fast !== null ? fast.seed : generateRunSeed(state.roomCode, nowMs, runCounter));
   if (seed.length === 0 || seed.length > 64) return fail(state, "INVALID_STATE");
   return ok(startRunWithMap(state, connected, seed, nowMs, runCounter));
 }
