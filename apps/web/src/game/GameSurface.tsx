@@ -5,6 +5,9 @@ import { synthAudio } from "../audio/synth.js";
 import { RoomSession } from "../net/roomSession.js";
 import { appNetStore, type NetStore } from "../net/store.js";
 import { appSettings } from "../settings/settings.js";
+import { usePortraitViewport } from "../touch/orientation.js";
+import { RotateOverlay } from "../touch/RotateOverlay.js";
+import { TouchControls } from "../touch/TouchControls.js";
 import { CombatPopups } from "../ui/CombatPopups.js";
 import { RoomHud } from "../ui/RoomHud.js";
 import { FxSystem } from "./fxSystem.js";
@@ -21,8 +24,8 @@ function nowMs(): number {
 }
 
 /**
- * Lazy-loaded room chunk: owns the per-room input/prediction session, FX state, audio bridge
- * and R3F canvas. Three.js/R3F stay out of the initial bundle through this dynamic import.
+ * Lazy-loaded room chunk: owns the per-room input/prediction session, FX state, audio bridge,
+ * touch controls, rotation guard and R3F canvas. Three.js/R3F stay out of the initial bundle.
  */
 export default function GameSurface({
   snapshot,
@@ -41,6 +44,7 @@ export default function GameSurface({
     });
   }
   const fx = fxRef.current;
+  const portrait = usePortraitViewport();
   const [webglOk] = useState(() => supportsWebGL2());
 
   useEffect(() => {
@@ -64,12 +68,32 @@ export default function GameSurface({
   }, [fx, store]);
 
   useEffect(() => {
-    if (!webglOk) return;
-    session.start(surfaceRef.current ?? undefined);
+    store.setOrientationBlocked(portrait);
+    return () => {
+      store.setOrientationBlocked(false);
+    };
+  }, [portrait, store]);
+
+  useEffect(() => {
     return () => {
       session.dispose();
     };
-  }, [session, webglOk]);
+  }, [session]);
+
+  useEffect(() => {
+    if (!webglOk || portrait) {
+      session.stop();
+      return;
+    }
+    session.start(surfaceRef.current ?? undefined);
+    return () => {
+      session.stop();
+    };
+  }, [session, webglOk, portrait]);
+
+  if (portrait) {
+    return <RotateOverlay />;
+  }
 
   if (!webglOk) {
     return (
@@ -98,6 +122,7 @@ export default function GameSurface({
       ) : (
         <>
           <RoomCanvas snapshot={snapshot} session={session} store={store} fx={fx} />
+          <TouchControls controller={session.controller} />
           <RoomHud snapshot={snapshot} store={store} />
           <CombatPopups fx={fx} />
         </>
