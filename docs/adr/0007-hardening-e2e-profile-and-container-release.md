@@ -74,6 +74,7 @@ client.
 - `apps/web/src/e2e/e2eHook.ts`, `tests/e2e/*`, `playwright.config.ts`
 - `scripts/check-boundaries.mjs`, `scripts/check-budgets.mjs`, `scripts/check-frame-budget.mjs`,
   `scripts/load-smoke.mjs`
-- `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`
+- `Dockerfile`, `.dockerignore`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 - `docs/testing.md`, `docs/deployment.md`, `docs/security.md`, `docs/game-design.md`
+- `CHANGELOG.md`, `docs/release-checklist.md`
 - `docs/backlog.md` F-055–F-060

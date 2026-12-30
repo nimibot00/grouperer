@@ -1,6 +1,6 @@
 {
   "name": "grouperer",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Grouperer - a 1-4 player 2.5D co-op action roguelike for the browser.",
   "type": "module",

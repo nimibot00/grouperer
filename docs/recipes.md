@@ -115,6 +115,7 @@ interfaces change, and run `pnpm verify` (plus `pnpm test:e2e` for UI/flow chang
   against `scripts/start-e2e-server.mjs` (guarded fast-balance profile).
 - Screenshots: `pnpm build && node scripts/capture-screenshots.mjs` captures landing/lobby/map into
   `docs/screenshots/`.
-- Release: follow `PLAN.md` §7.2 — bump versions, curate `CHANGELOG.md`, verify `pnpm verify` +
-  `pnpm test:e2e` + `pnpm load:smoke`, tag `v0.1.0`, push tag + GitHub release; deployment remains
+- Release: follow `PLAN.md` §7.2 and `docs/release-checklist.md` (G-4) — bump versions, curate
+  `CHANGELOG.md`, verify `pnpm verify` + `pnpm test:e2e` + `pnpm load:smoke`, merge, tag `v0.1.0`,
+  push the tag so `.github/workflows/release.yml` publishes the GitHub Release; deployment remains
   manual per `docs/deployment.md`.
