@@ -4,6 +4,8 @@ import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { InvitePage, LandingPage } from "./app/JoinFlow.js";
 import { LobbyPage } from "./app/LobbyPage.js";
 import { MapPage } from "./app/MapPage.js";
+import { ResultsPage } from "./app/ResultsPage.js";
+import { RewardPage } from "./app/RewardPage.js";
 import { errorCopy } from "./lib/errors.js";
 import { connectGameSocket } from "./net/client.js";
 import { useNetState } from "./net/hooks.js";
@@ -30,6 +32,12 @@ function RoomGate({
   }
   if (snapshot.phase === "map") {
     return <MapPage snapshot={snapshot} />;
+  }
+  if (snapshot.phase === "reward") {
+    return <RewardPage snapshot={snapshot} />;
+  }
+  if (snapshot.phase === "results") {
+    return <ResultsPage snapshot={snapshot} store={store} />;
   }
   if (snapshot.phase === "room") {
     return (
