@@ -19,6 +19,8 @@ export interface NetStore {
   getState(): NetStoreState;
   /** Apply a room snapshot if it is newer than the last applied version. */
   applySnapshot(snapshot: RoomSnapshot): boolean;
+  /** Clear room state after leaving or being removed from a room. */
+  resetRoom(): void;
   setConnection(connection: ConnectionState): void;
   subscribe(listener: () => void): () => void;
   /** Returns the current snapshot notice once per snapshot version, else null. */
@@ -52,6 +54,10 @@ export function createNetStore(): NetStore {
       if (!shouldApplySnapshot(state.snapshotVersion, snapshot.v)) return false;
       setState({ ...state, snapshot, snapshotVersion: snapshot.v });
       return true;
+    },
+    resetRoom() {
+      latestFrame = null;
+      setState({ ...state, snapshot: null, snapshotVersion: null });
     },
     setConnection(connection) {
       if (
