@@ -10,6 +10,7 @@ import { Entities } from "./Entities.js";
 import { FxLayer } from "./FxLayer.js";
 import type { FxSystem } from "./fxSystem.js";
 import { Players } from "./Players.js";
+import { Reticle } from "./Reticle.js";
 
 function CameraRig({
   halfW,
@@ -135,6 +136,7 @@ export function RoomCanvas({
       <Players snapshot={snapshot} session={session} store={store} />
       <Entities store={store} />
       <FxLayer fx={fx} />
+      <Reticle snapshot={snapshot} session={session} store={store} />
     </Canvas>
   );
 }

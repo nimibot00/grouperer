@@ -78,7 +78,7 @@ export class RoomSession {
         halfW: bounds.halfW,
         halfD: bounds.halfD,
       });
-      return { aimX: result.aimX, aimY: result.aimY };
+      return { aimX: result.aimX, aimY: result.aimY, pointX: result.pointX, pointZ: result.pointZ };
     };
   }
 
@@ -160,8 +160,18 @@ export class RoomSession {
       return null;
     }
     this.controller.setBlocked(shouldBlockInput(snapshot, this.store));
+    const actorId = localActorId(snapshot);
+    const localTuple = findPlayerTuple(latest, actorId);
+    if (localTuple === undefined) return null;
+    const status = localTuple[7];
+    if (status === 2) return null;
+    const raw = this.controller.sampleRaw(this.sampler.getPredictedState(), this.resolveAim());
+    if (raw === null) return null;
+    if (status === 1) {
+      return { ...raw, fire: false, dash: false, interact: false };
+    }
     void geometry;
-    return this.controller.sampleRaw(this.sampler.getPredictedState(), this.resolveAim());
+    return raw;
   }
 
   private resolveAim(): AimResolver {
@@ -185,6 +195,7 @@ export class RoomSession {
 }
 
 function shouldBlockInput(snapshot: RoomSnapshot, store: NetStore): boolean {
+  if (store.isInputBlocked()) return true;
   if (store.getState().connection.status === "replaced") return true;
   if (store.getState().connection.status === "reconnecting") return true;
   if (snapshot.roomMeta?.roomPhase !== undefined && snapshot.roomMeta.roomPhase !== "active") {

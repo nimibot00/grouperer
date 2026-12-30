@@ -22,7 +22,12 @@ export type AimResolver = (
     readonly facingX: number;
     readonly facingZ: number;
   },
-) => { readonly aimX: number; readonly aimY: number } | null;
+) => {
+  readonly aimX: number;
+  readonly aimY: number;
+  readonly pointX?: number;
+  readonly pointZ?: number;
+} | null;
 
 /**
  * Collects keyboard, mouse and touch intents for the 20 Hz sampler. Key/touch state is
@@ -36,6 +41,7 @@ export class InputController {
   private pointerValid = false;
   private pointerX = 0;
   private pointerY = 0;
+  private lastAimPoint = { x: 0, z: -3 };
   private blocked = false;
   private surface: HTMLElement | null = null;
   private detachListeners: (() => void) | null = null;
@@ -161,6 +167,10 @@ export class InputController {
     return this.blocked;
   }
 
+  getAimPoint(): { readonly x: number; readonly z: number } {
+    return this.lastAimPoint;
+  }
+
   clearHeld(): void {
     this.keys.clear();
     this.dashQueued = false;
@@ -234,6 +244,8 @@ export class InputController {
 
     let aimX = facingX;
     let aimY = facingY;
+    let aimPointX: number | null = null;
+    let aimPointZ: number | null = null;
     if (this.touchAimActive) {
       aimX = this.touchAimX;
       aimY = this.touchAimY;
@@ -247,7 +259,17 @@ export class InputController {
       if (resolved !== null) {
         aimX = resolved.aimX;
         aimY = resolved.aimY;
+        if (resolved.pointX !== undefined && resolved.pointZ !== undefined) {
+          aimPointX = resolved.pointX;
+          aimPointZ = resolved.pointZ;
+        }
       }
+    }
+    if (predicted !== null) {
+      this.lastAimPoint = {
+        x: aimPointX ?? predicted.x + aimX * 3,
+        z: aimPointZ ?? predicted.z + aimY * 3,
+      };
     }
 
     const dash = this.dashQueued || this.touchDashQueued;

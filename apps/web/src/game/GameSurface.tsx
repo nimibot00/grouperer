@@ -6,6 +6,7 @@ import { RoomSession } from "../net/roomSession.js";
 import { appNetStore, type NetStore } from "../net/store.js";
 import { appSettings } from "../settings/settings.js";
 import { CombatPopups } from "../ui/CombatPopups.js";
+import { RoomHud } from "../ui/RoomHud.js";
 import { FxSystem } from "./fxSystem.js";
 import { RoomCanvas } from "./RoomCanvas.js";
 import { supportsWebGL2 } from "./webgl.js";
@@ -97,6 +98,7 @@ export default function GameSurface({
       ) : (
         <>
           <RoomCanvas snapshot={snapshot} session={session} store={store} fx={fx} />
+          <RoomHud snapshot={snapshot} store={store} />
           <CombatPopups fx={fx} />
         </>
       )}
