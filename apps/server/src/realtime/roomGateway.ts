@@ -1,5 +1,10 @@
-import { buildRoomSnapshot } from "@grouperer/game";
-import type { Notice, RoomSnapshot } from "@grouperer/protocol";
+import {
+  buildGameEvents,
+  buildGameFrame,
+  buildRoomSnapshot,
+  frameTickForRoom,
+} from "@grouperer/game";
+import type { GameFrame, Notice, RoomSnapshot } from "@grouperer/protocol";
 import { CLIENT_COMMAND_NAMES, fail, ok, parseClientCommand } from "@grouperer/protocol";
 import type { FastifyBaseLogger } from "fastify";
 import type { Socket, Server as SocketIOServer } from "socket.io";
@@ -57,6 +62,39 @@ export function attachRoomGateway(deps: RoomGatewayDeps): RoomGateway {
     broadcastRoom(event.room, event);
   });
 
+  function buildInitialFrame(room: RoomRecord, sessionId: string): GameFrame | null {
+    const roomState = room.run.currentRoom?.roomState;
+    if (room.run.phase !== "room" || roomState === undefined) return null;
+    if (!room.run.players.some((player) => player.id === sessionId)) return null;
+    return buildGameFrame(roomState, {
+      epoch: room.run.inputEpoch,
+      ack: rooms.inputAckFor(sessionId),
+      tick: frameTickForRoom(roomState),
+    });
+  }
+
+  const unsubscribeTicks = rooms.subscribeTick((room, event) => {
+    const roomState = event.run.currentRoom?.roomState;
+    if (roomState === undefined) return;
+    if (event.events.length > 0) {
+      const batch = buildGameEvents(event.epoch, event.tick, event.events);
+      for (const sessionId of rooms.sessionIdsInRoom(room.code)) {
+        const socket = socketGateway.getActiveSocket(sessionId);
+        if (socket !== undefined) socket.emit("game:events", batch);
+      }
+    }
+    for (const player of event.run.players) {
+      const socket = socketGateway.getActiveSocket(player.id);
+      if (socket === undefined) continue;
+      const frame = buildGameFrame(roomState, {
+        epoch: event.epoch,
+        ack: event.acks[player.actorId] ?? -1,
+        tick: event.tick,
+      });
+      socket.volatile.emit("game:frame", frame);
+    }
+  });
+
   const onConnection = (socket: Socket): void => {
     const sessionId = getSocketSessionId(socket);
     if (sessionId === undefined) {
@@ -65,7 +103,11 @@ export function attachRoomGateway(deps: RoomGatewayDeps): RoomGateway {
     }
 
     // Reattach to roster player if this session is a member; emits snapshots on change.
-    rooms.connectSession(sessionId);
+    const room = rooms.connectSession(sessionId);
+    if (room !== null) {
+      const frame = buildInitialFrame(room, sessionId);
+      if (frame !== null) socket.emit("game:frame", frame);
+    }
 
     for (const name of CLIENT_COMMAND_NAMES) {
       socket.on(name, (payload: unknown, ack?: unknown) => {
@@ -106,6 +148,7 @@ export function attachRoomGateway(deps: RoomGatewayDeps): RoomGateway {
     sendSnapshot,
     dispose(): void {
       unsubscribe();
+      unsubscribeTicks();
       io.off("connection", onConnection);
     },
   };
