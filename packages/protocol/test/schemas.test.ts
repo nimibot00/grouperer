@@ -172,6 +172,11 @@ describe("GameFrameSchema", () => {
         sockets: [[0, 4, 4, "moon", 0]],
         embers: [[0, 0, 0, -1, 0, 0, 0]],
       },
+      {
+        k: "ember",
+        sockets: [[0, 4, 4, "moon", 1]],
+        embers: [],
+      },
       { k: "elite", eliteKind: "bully" },
       { k: "boss", phase: 2 },
     ];
