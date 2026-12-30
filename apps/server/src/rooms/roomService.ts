@@ -357,11 +357,56 @@ export class RoomService {
       const next = advanceRunClock(previous, nowMs);
       if (next !== previous) {
         room.run = next;
-        this.afterRoomChange(room, previous, "sweep");
+        if (this.snapshotFingerprint(next) !== this.snapshotFingerprint(previous)) {
+          this.afterRoomChange(room, previous, "sweep");
+        }
       } else {
         this.cleanupRoomIfClosed(room);
       }
     }
+  }
+
+  /** Semantic snapshot fingerprint, ignoring clock-only fields (lastNowMs/version). */
+  private snapshotFingerprint(run: RunState): string {
+    const vote = run.vote;
+    return JSON.stringify({
+      phase: run.phase,
+      hostId: run.hostId,
+      closed: run.closed,
+      expired: run.expired,
+      players: run.players.map((player) => [
+        player.id,
+        player.name,
+        player.slot,
+        player.connected,
+        player.hp,
+        player.maxHp,
+        player.status,
+      ]),
+      runSeed: run.runSeed,
+      currentNodeId: run.currentNodeId,
+      clearedNodeIds: run.clearedNodeIds,
+      boons: run.boons,
+      roomsCleared: run.roomsCleared,
+      results: run.results,
+      vote:
+        vote === null
+          ? null
+          : {
+              id: vote.id,
+              options: vote.options,
+              votes: vote.votes,
+              resolved: vote.resolved ?? null,
+              deadlineMs: vote.deadlineMs,
+            },
+      singleOption: run.singleOption,
+      reachableNodeIds: run.reachableNodeIds,
+      room:
+        run.currentRoom === null
+          ? null
+          : { nodeId: run.currentRoom.nodeId, phase: run.currentRoom.roomState.phase },
+      inputEpoch: run.inputEpoch,
+    });
   }
 
   dispose(): void {
