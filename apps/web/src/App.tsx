@@ -1,6 +1,7 @@
 import type { RoomSnapshot } from "@grouperer/protocol";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { InvitePage, LandingPage } from "./app/JoinFlow.js";
 import { errorCopy } from "./lib/errors.js";
 import { connectGameSocket } from "./net/client.js";
 import { useNetState } from "./net/hooks.js";
@@ -10,25 +11,9 @@ import { ToastViewport } from "./ui/Toast.js";
 
 const GameSurface = lazy(() => import("./game/GameSurface.js"));
 
-function LandingPlaceholder(): React.JSX.Element {
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-center justify-center gap-6 p-6 text-center">
-      <h1 className="font-display text-4xl font-bold tracking-tight text-lantern-300">Grouperer</h1>
-      <p className="max-w-xl text-sm text-parchment-200">
-        Follow the lantern map with up to 4 friends. Aim and blast the Gloom, shove trouble out of
-        the way, and revive friends. Clear rooms, pick a shared boon, beat The Long Night.
-      </p>
-    </main>
-  );
-}
-
-function InvitePlaceholder(): React.JSX.Element {
-  return (
-    <main className="mx-auto flex min-h-dvh max-w-3xl flex-col items-center justify-center gap-4 p-6 text-center">
-      <h1 className="font-display text-3xl font-bold text-lantern-300">Join a room</h1>
-      <p className="text-sm text-parchment-200">Invite flow arrives with F-043.</p>
-    </main>
-  );
+function InviteRoute(): React.JSX.Element {
+  const params = useParams();
+  return <InvitePage code={params.code ?? ""} />;
 }
 
 function RoomGate({ snapshot }: { readonly snapshot: RoomSnapshot }): React.JSX.Element {
@@ -115,8 +100,8 @@ export function App({ store = appNetStore }: AppProps): React.JSX.Element {
           </main>
         ) : (
           <Routes>
-            <Route path="/" element={<LandingPlaceholder />} />
-            <Route path="/r/:code" element={<InvitePlaceholder />} />
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/r/:code" element={<InviteRoute />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         )}
