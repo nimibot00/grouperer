@@ -69,3 +69,33 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media (pointer: coarse) {
+  [data-testid="dash-indicator"] {
+    display: none;
+  }
+}
+
+/* Compact HUD for landscape phones (844x390 baseline). */
+@media (max-height: 500px) {
+  [data-testid="team-panel"] {
+    max-height: 46dvh;
+    overflow-y: auto;
+    gap: 0.25rem;
+    padding: 0.375rem;
+  }
+  [data-testid="objective-panel"] {
+    padding: 0.4rem 0.75rem;
+  }
+  [data-testid="interact-prompt"] {
+    bottom: 4.5rem;
+  }
+}
+
+/* Menus remain usable down to 320 px without horizontal scrolling. */
+@media (max-width: 360px) {
+  button,
+  input {
+    touch-action: manipulation;
+  }
+}

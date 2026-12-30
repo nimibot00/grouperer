@@ -35,8 +35,10 @@ export interface NetStore {
   subscribe(listener: () => void): () => void;
   /** Returns the current snapshot notice once per snapshot version, else null. */
   consumeNotice(): Notice | null;
-  /** Block local input sampling while help/confirm/rotate overlays are open. */
+  /** Block local input sampling while help/confirm overlays are open. */
   setInputBlocked(blocked: boolean): void;
+  /** Separate orientation block so overlay/portrait reasons do not clobber each other. */
+  setOrientationBlocked(blocked: boolean): void;
   isInputBlocked(): boolean;
   pushFrame(frame: GameFrame, arrivalMs?: number): void;
   pushEvents(events: GameEvents): void;
@@ -64,6 +66,7 @@ export function createNetStore(): NetStore {
   };
   const frameBuffer = new FrameBuffer();
   let inputBlocked = false;
+  let orientationBlocked = false;
   let eventsQueue: GameEventTuple[] = [];
   let eventCounter = 0;
   const shownNotices = new Set<string>();
@@ -88,14 +91,18 @@ export function createNetStore(): NetStore {
     resetRoom() {
       frameBuffer.reset();
       inputBlocked = false;
+      orientationBlocked = false;
       eventsQueue = [];
       setState({ ...state, snapshot: null, snapshotVersion: null });
     },
     setInputBlocked(blocked) {
       inputBlocked = blocked;
     },
+    setOrientationBlocked(blocked) {
+      orientationBlocked = blocked;
+    },
     isInputBlocked() {
-      return inputBlocked;
+      return inputBlocked || orientationBlocked;
     },
     setConnection(connection) {
       if (
