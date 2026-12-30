@@ -16,6 +16,7 @@
     "check:budgets": "node scripts/check-budgets.mjs",
     "check:frame-budget": "node scripts/check-frame-budget.mjs",
     "load:smoke": "node scripts/load-smoke.mjs",
+    "screenshots": "node scripts/capture-screenshots.mjs",
     "commitlint": "commitlint",
     "dev": "pnpm -r --parallel --if-present run dev",
     "format": "biome format --write .",

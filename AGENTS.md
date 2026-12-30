@@ -2,7 +2,7 @@
 
 Grouperer is a **1–4 player 2.5D co-op action roguelike** for the browser: a Slay-the-Spire-style lantern map, Attack/Defend/Puzzle/Elite/Boss rooms, manual twin-stick aiming, solid-body collisions and shoves, shared team boons, and a final boss. It is a TypeScript pnpm monorepo with a server-authoritative 20 Hz simulation.
 
-**Current state:** plans/contracts/ADRs/backlog/guides are locked and M0 foundations (F-001–F-007) are complete. No playable game loop exists yet. Next up is M1a (protocol, sim, physics, hitscan, bots), starting with issue #7 (**F-010**).
+**Current state:** `v0.1.0` — M0–M4 complete (F-001–F-060). Playable full Act Zero runs in the browser (solo or 1–4 co-op), server-authoritative 20 Hz, Playwright E2E + budgets/load/container CI, production Docker image and final docs. See `README.md`, `docs/architecture.md`, `docs/game-design.md`, `docs/testing.md`, `docs/deployment.md`, `docs/recipes.md` and ADRs 0001–0007.
 
 ## Read first
 
@@ -21,18 +21,23 @@ Prerequisites: **Node 26.15.1** (`.nvmrc`; CI reads it) and **pnpm 10.29.2** (`p
 | Command | Purpose |
 | --- | --- |
 | `pnpm install` | Install workspace deps from the lockfile; installs local Git hooks. |
-| `pnpm verify` | **The gate:** format:check → lint → typecheck → test → build. Run before every commit/PR. |
-| `pnpm test` | All Vitest unit/component/integration tests. |
+| `pnpm verify` | **The gate:** format:check → lint → typecheck → test → build → boundary check → bundle budgets → 6 KB frame budget. Run before every commit/PR. |
+| `pnpm test` | All Vitest unit/component/integration/tooling tests. |
 | `pnpm test:sim` / `pnpm test:game` | Focused Vitest runs for `packages/sim` / `packages/game`. |
-| `pnpm test:gen` | Generator batch tests (once F-021+ exist). |
+| `pnpm test:gen` | Generator batch tests (200-seed/50-seed batches). |
 | `pnpm test:runs` | Full-run headless bot tests (C8 §2, 200-seed batch). |
+| `pnpm test:e2e` | Build E2E-mode web + run Playwright Chromium suite against the test-mode fast-balance server. |
+| `pnpm load:smoke` | Short 4-player bot load smoke (in-process 20 Hz). |
 | `pnpm bots -- --runs N [--players 1 2 4] [--policy team] [--json]` | Full-run balance telemetry report. |
+| `pnpm check:boundaries` / `pnpm check:budgets` / `pnpm check:frame-budget` | Dependency direction, web gzip budgets, 6 KB frame budget (run in verify). |
 | `pnpm test:coverage` | Vitest with V8 coverage (text + HTML in `coverage/`). |
 | `pnpm lint` / `pnpm format` / `pnpm format:check` | Biome lint / write formatting / check formatting. |
 | `pnpm typecheck` | Composite package builds + test + web no-emit typechecks. |
-| `pnpm build` | TypeScript project-reference build (`tsc -b`). |
+| `pnpm build` / `pnpm build:e2e` | TypeScript + Vite production build / E2E-only web build (includes axe + guarded hook). |
+| `pnpm start` | Serve built API + SPA from `apps/server/dist/main.js` (PORT default 3000). |
+| `pnpm screenshots` | Capture landing/lobby/map README screenshots after `pnpm build`. |
 | `pnpm hooks:install` | Reinstall simple-git-hooks after config changes. |
-| `pnpm dev` | Reserved; real dev servers arrive with F-040/F-042. |
+| `pnpm dev` | Runs package dev scripts (`web` Vite dev server; server run via `pnpm build && pnpm start`). |
 
 Windows/PowerShell note: if `.ps1` shims are blocked, invoke `pnpm.cmd` (e.g., `pnpm.cmd verify`) or use Git Bash. Do not change scripts to work around a machine-specific execution policy.
 
@@ -45,7 +50,9 @@ Windows/PowerShell note: if `.ps1` shims are blocked, invoke `pnpm.cmd` (e.g., `
 | `packages/game` | **Server-only:** world tick, AI, physics/collisions, hitscan/rewind, generators, boons, run engine, bots, balance/content | Pure fixed-step; no Fastify/Socket.IO/React/DOM/wall-clock in tick paths. |
 | `apps/server` | Fastify HTTP, static SPA, session endpoint, Socket.IO gateway, RoomService, RoomRunner, limits | Binds sockets/timers to `game` functions; no duplicated game rules. |
 | `apps/web` | React UI, SVG map/votes, R3F room renderer, net store, input/aim, HUD, audio | Depends only on `protocol` + `sim`; **never** import `game`/server. |
-| `docs/` | Contracts, generators, ADRs, backlog, and (later) game-design/architecture/security/testing/deployment/recipes | Update docs in the same PR when behavior/interfaces change. |
+| `scripts/` | Boundary/budget/frame/load-smoke checks, E2E server, bot telemetry, screenshot capture | No game rules; CI-facing gates stay deterministic. |
+| `tests/e2e/` | Playwright scenarios + helpers (fast-balance server, axe, mobile, recovery) | No fixed sleeps; use roles/test ids; E2E hook only in E2E build. |
+| `docs/` | Contracts, generators, ADRs, backlog, game-design/architecture/security/testing/deployment/recipes | Update docs in the same PR when behavior/interfaces change. |
 | `.github/` | CI workflow, Dependabot, issue forms, PR template | Actions pinned to commit SHAs; `permissions: contents: read`. |
 
 **Dependency direction:** `protocol → sim → game → server`; `web → protocol + sim` only. `apps/web/package.json` must never list `@grouperer/game` or `@grouperer/server`.
@@ -72,7 +79,7 @@ Windows/PowerShell note: if `.ps1` shims are blocked, invoke `pnpm.cmd` (e.g., `
 4. Implement in the owning package. Do not put rules in React components or socket handlers.
 5. Run focused tests while iterating, then `pnpm verify`. Update contract/docs/ADR if behavior or interfaces change.
 6. Commit atomically with a Conventional Commit. Types: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci`, `chore`, `revert`. Scopes: `protocol`, `sim`, `game`, `server`, `web`, `e2e`, `security`, `ci`, `docs`, `adr`, `build`, `release`, `deps`. Header ≤72 chars; body explains why.
-7. Push the branch, open a PR using the template with `Closes #<issue>` and a conventional title. **Never push directly to `main`.** Required checks (`Quality`, `Commit messages`) and ruleset `protect-main` must pass; merge with rebase (or squash), delete the branch, then pull `main`.
+7. Push the branch, open a PR using the template with `Closes #<issue>` and a conventional title. **Never push directly to `main`.** Required checks (`Quality`, `Commit messages`, `E2E`, `Container` where applicable) and ruleset `protect-main` must pass; merge with rebase (or squash), delete the branch, then pull `main`.
 
 Never bypass hooks/checks or hide a bugfix inside a feature PR. If you find a defect while working, open a separate `B-nnn` issue/PR with its regression test.
 
@@ -103,4 +110,4 @@ Tuning starting balance values is routine. Changing tick rates, protocol shapes,
 
 ## Links
 
-[PLAN.md](./PLAN.md) · [System contracts](./docs/system-contracts.md) · [Generators](./docs/generators.md) · [Backlog](./docs/backlog.md) · [ADRs](./docs/adr/README.md) · [Contributing](./CONTRIBUTING.md) · [GitHub repo](https://github.com/nimibot00/grouperer)
+[PLAN.md](./PLAN.md) · [System contracts](./docs/system-contracts.md) · [Generators](./docs/generators.md) · [Backlog](./docs/backlog.md) · [Architecture](./docs/architecture.md) · [Game design](./docs/game-design.md) · [Testing](./docs/testing.md) · [Deployment](./docs/deployment.md) · [Recipes](./docs/recipes.md) · [ADRs](./docs/adr/README.md) · [Contributing](./CONTRIBUTING.md) · [GitHub repo](https://github.com/nimibot00/grouperer)

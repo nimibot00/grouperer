@@ -2,95 +2,159 @@
 
 [![CI](https://github.com/nimibot00/grouperer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/nimibot00/grouperer/actions/workflows/ci.yml)
 
-**A 1–4 player 2.5D co-op action roguelike for the browser.** You are Grouperers — tiny lantern-bearers raiding the Gloom along a procedurally drawn lantern map. Clear Attack, Defend and Puzzle rooms, pick shared boons, body-block and shove your friends out of trouble, and bring down The Long Night.
+**A 1–4 player 2.5D co-op action roguelike for the browser.** You are Grouperers — tiny
+lantern-bearers raiding the Gloom along a procedurally drawn lantern map. Clear Attack, Defend and
+Puzzle rooms, pick shared boons, body-block and shove your friends out of trouble, and bring down
+The Long Night.
 
-> **Status:** in active development (M0 foundations complete; M1a core combat is next). The plans, contracts, ADRs, backlog, tooling and CI are in place; the playable game loop starts with M1a. There is no playable build yet.
+> **Status:** `v0.1.0` — M0–M4 complete. Playable solo or with up to four players in the browser;
+> server-authoritative 20 Hz co-op, full Act Zero run (6 rooms), procedural 3D diorama, synth audio,
+> touch controls, recovery states, E2E/CI hardening and a production Docker image.
 
-## What the game will be
+![Grouperer landing page](docs/screenshots/landing.png)
 
-- **Run:** one 15–20 minute Act Zero — four normal rooms, one elite boss room, one final boss, on a branching Slay-the-Spire-style map. 1–4 players including solo.
-- **Rooms:** Attack (clear waves), Defend (protect a Hearth for 45–60 s), Puzzle (Rune Relay / Ember Delivery), Elite (The Big Bully or The Big Roller), Boss (The Long Night).
-- **Combat:** manual aiming (mouse or right stick) with hitscan lantern beams, dash i-frames, solid bodies, dash-shove launches, body blocking, revives, and a shared pool of 14 team boons. No auto-aim in the base kit; the rare Nanny Lantern boon is the only exception. Base beams never hurt allies; the cursed Sibling Rivalry boon is the only friendly fire.
-- **Feel:** 2.5D diorama of procedural low-poly 3D visuals and synthesized sound; bonk sounds, pinball shoves, silly end-of-run awards.
-- **Stack:** TypeScript strict monorepo; React + Vite + React Three Fiber web; Fastify + Socket.IO WebSocket-only server; authoritative 20 Hz simulation with client prediction and capped hitscan lag compensation.
+## What the game is
 
-Design details, exact rules and balance tables are in [`PLAN.md`](./PLAN.md), [`docs/system-contracts.md`](./docs/system-contracts.md) and [`docs/generators.md`](./docs/generators.md).
+- **Run:** one 15–20 minute Act Zero — four normal rooms, one elite room (The Big Bully or The Big
+  Roller), one final boss (The Long Night) on a branching Slay-the-Spire-style map. 1–4 players
+  including solo.
+- **Rooms:** Attack (clear waves), Defend (protect a 180 HP Hearth for 45–60 s), Puzzle (Rune Relay
+  or Ember Delivery), Elite, Boss. Team votes choose the route and shared boons; vote deadline 20 s
+  with early lock, host tiebreak then seeded coin; single-option paths have a 3 s countdown.
+- **Combat:** manual aiming (mouse or right stick) with hitscan lantern beams, dash i-frames,
+  solid-body collisions and bracing, dash-shove launches and pinball hits, body blocking, revives,
+  14 shared team boons (10 Common, 3 Rare, 1 Cursed). No auto-aim in the base kit; only Nanny
+  Lantern assists aim. Base beams never hurt allies; only Sibling Rivalry is friendly fire.
+- **Feel:** 2.5D diorama of procedural low-poly 3D visuals (no external art assets), synthesized
+  Web Audio SFX, bonk/shove/pinball feedback, silly end-of-run awards.
+- **Stack:** strict TypeScript pnpm monorepo; React + Vite + React Three Fiber + Tailwind web client;
+  Fastify + Socket.IO WebSocket-only server; deterministic 20 Hz simulation with client prediction,
+  interpolation and capped hitscan lag compensation (≤250 ms rewind).
+
+Exact rules and balance tables live in [`PLAN.md`](./PLAN.md),
+[`docs/system-contracts.md`](./docs/system-contracts.md) and
+[`docs/generators.md`](./docs/generators.md). Design intent and playtest notes are in
+[`docs/game-design.md`](./docs/game-design.md); architecture in
+[`docs/architecture.md`](./docs/architecture.md).
+
+| Lobby | Lantern map |
+| --- | --- |
+| ![Lobby](docs/screenshots/lobby.png) | ![Lantern map](docs/screenshots/map.png) |
 
 ## Quickstart
 
 Prerequisites:
 
-- **Node.js 26.15.1** — pinned in `.nvmrc` (use `nvm use`, `fnm use`, `volta install node@26.15.1`, or your installer)
+- **Node.js 26.15.1** — pinned in `.nvmrc` (`nvm use`, `fnm use`, `volta install node@26.15.1`, …)
 - **pnpm 10.29.2** — pinned in `packageManager`; enable via Corepack or `npm install -g pnpm@10.29.2`
-- Git (hooks install via `pnpm install`)
+- Git (local hooks install via `pnpm install`)
 
 ```bash
 git clone https://github.com/nimibot00/grouperer.git
 cd grouperer
-pnpm install          # installs deps + local commit hook
-pnpm verify           # format:check, lint, typecheck, test, build
+pnpm install --frozen-lockfile
+pnpm verify          # format, lint, typecheck, tests, build, budgets, boundaries, frame budget
+pnpm build && pnpm start   # serve API + built SPA at http://localhost:3000
 ```
 
-Windows/PowerShell: if script execution policy blocks `pnpm.ps1`/`npm.ps1`, use `pnpm.cmd verify` (or Git Bash).
+For local development run the built server (`pnpm build && pnpm start` on port 3000) and Vite
+(`pnpm --filter @grouperer/web dev` on port 5173, proxying `/api` and `/socket.io` to 3000).
 
-No dev server exists yet. `pnpm dev` is reserved and will start the server + web app once F-040/F-042 land.
+Windows/PowerShell: if script execution policy blocks `pnpm.ps1`, use `pnpm.cmd verify` or Git Bash.
+
+### Docker
+
+```bash
+docker build -t grouperer:0.1.0 .
+docker run --rm -p 3000:3000 \
+  -e NODE_ENV=production -e PORT=3000 \
+  -e APP_ORIGINS=http://localhost:3000 \
+  grouperer:0.1.0
+curl -fsS http://127.0.0.1:3000/healthz   # {"ok":true}
+```
+
+Multi-stage Node 26 LTS slim image, production-only deps, non-root user, healthcheck. See
+[`docs/deployment.md`](./docs/deployment.md) for environment variables, TLS/reverse proxy notes and
+operations.
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
-| `pnpm verify` | Full local gate: format check → lint → typecheck → tests → build |
-| `pnpm test` | Run all Vitest tests |
-| `pnpm test:sim` / `pnpm test:game` / `pnpm test:gen` | Focused suites (sim, game, generators) |
-| `pnpm test:coverage` | Vitest with V8 coverage (text + `coverage/` HTML) |
-| `pnpm lint` / `pnpm format` / `pnpm format:check` | Biome lint / format / check-only formatting |
-| `pnpm typecheck` | Composite TypeScript builds + test and web typechecks |
-| `pnpm build` | TypeScript project-reference build (`tsc -b`) |
-| `pnpm commitlint` | Lint a commit message (`pnpm exec commitlint --edit`) |
-| `pnpm hooks:install` | Reinstall local Git hooks (`simple-git-hooks`) |
+| `pnpm verify` | **The gate:** format:check → lint → typecheck → test → build → boundary check → bundle budgets → 6 KB frame budget |
+| `pnpm test` | All Vitest unit/property/component/integration/tooling tests |
+| `pnpm test:sim` / `pnpm test:game` / `pnpm test:gen` / `pnpm test:runs` | Focused suites (sim, game, generator batches, 200-seed headless bot runs) |
+| `pnpm test:e2e` | Build E2E-mode web + Playwright Chromium suite against the guarded fast-balance test server |
+| `pnpm load:smoke` | Short 4-player bot load smoke (in-process, 20 Hz) |
+| `pnpm check:boundaries` / `pnpm check:budgets` / `pnpm check:frame-budget` | Dependency direction, web gzip budgets (initial ≤250 KB, game route ≤700 KB), max frame ≤6 KB |
+| `pnpm bots -- --runs N [--players 1 2 4] [--policy team] [--json]` | Full-run balance telemetry report |
+| `pnpm test:coverage` | Vitest with V8 coverage (text + HTML in `coverage/`) |
+| `pnpm lint` / `pnpm format` / `pnpm format:check` | Biome lint / write formatting / check formatting |
+| `pnpm typecheck` | Composite TypeScript builds + test/web typechecks |
+| `pnpm build` / `pnpm build:e2e` | Production build (`tsc -b` + Vite) / E2E-only web build |
+| `pnpm start` | Start the built server (`node apps/server/dist/main.js`) |
+| `pnpm screenshots` | Capture landing/lobby/map screenshots into `docs/screenshots/` (after `pnpm build`) |
+| `pnpm commitlint` / `pnpm hooks:install` | Commit message lint / reinstall local hooks |
 
-CI (`.github/workflows/ci.yml`) runs the same `pnpm verify`, a production dependency audit, and a commitlint check over PR commits. `main` is protected by ruleset `protect-main`: changes land only via PRs, with required checks and linear history.
+CI (`.github/workflows/ci.yml`) runs **Quality** (`pnpm verify` + short load smoke + production
+audit), **E2E** (Playwright Chromium), **Container** (Docker build/boot/healthz/SPA/non-root) and
+**Commit messages** (commitlint). All actions are pinned to commit SHAs with
+`permissions: contents: read`. `main` is protected by ruleset `protect-main`: changes land via PRs
+with green checks and linear history.
 
 ## Repository layout
 
 ```text
 apps/
-  server/     Fastify + Socket.IO server, sessions, rooms, RoomRunner (skeleton until M2)
-  web/        React + R3F client, map/votes, HUD, controls (skeleton until M3)
+  server/     Fastify HTTP, session cookie, Socket.IO gateway, RoomService, RoomRunner, limits
+  web/        React + Vite + R3F client: screens, map/votes, net store, HUD, renderer, FX, audio, touch
 packages/
-  protocol/   Shared Zod schemas, InputFrame guard, frame/event codecs, error codes
-  sim/        Shared deterministic player movement, aim, dash, static collision
+  protocol/   Shared Zod wire schemas, InputFrame guard, frame/event codecs, error codes
+  sim/        Shared deterministic player movement, aim/facing, dash, static collision
   game/       Server-only world tick, AI, collisions, hitscan, generators, boons, run engine, bots
 docs/
   system-contracts.md  Normative C1–C4, C6–C9 contracts
   generators.md        Normative C5 generation contract
+  architecture.md      System/package/netcode/client architecture
+  game-design.md       Player experience, balance summary, playtest log (G-3)
+  security.md          Threat model, controls, SEC test mapping
+  testing.md           Test layers, determinism, E2E profile, CI jobs
+  deployment.md        Environment, Docker, proxy/TLS, operations
+  recipes.md           How to add enemies/boons/puzzles/screens/commands/SEC tests/fixes
   backlog.md           Features (F-nnn), bugfix risk register (B-nnn), gates, issue map
-  adr/                 Architecture Decision Records 0001–0006
-  ...                  game-design, architecture, security, testing, deployment, recipes (later)
-AGENTS.md      Agent guide (commands, map, invariants, workflow)
-PLAN.md        Full product/engineering plan (v3.2)
-CONTRIBUTING.md  Human contribution workflow
+  adr/                 Architecture Decision Records 0001–0007
+  screenshots/         README captures
+scripts/        Boundary/budget/frame/load-smoke scripts, bot telemetry, E2E server, screenshots
+tests/e2e/      Playwright scenarios
+AGENTS.md       Agent guide (commands, map, invariants, workflow)
+PLAN.md         Full product/engineering plan
+CONTRIBUTING.md Human contribution workflow
 ```
 
-Dependency direction: `protocol → sim → game → server`; `web` may use `protocol` and `sim` only — never `game` or server code.
+Dependency direction: `protocol → sim → game → server`; `web` may use `protocol` + `sim` only —
+never `game` or server code (enforced by `scripts/check-boundaries.mjs`).
 
 ## Roadmap
 
 | Milestone | Scope | Status |
 | --- | --- | --- |
-| **M0 — Foundations** | Workspace, tooling, CI, ADRs, agent docs | Complete — F-001–F-007 |
-| **M1a — Core combat** | Protocol, sim, physics, hitscan, enemies, bots | Next |
-| **M1b — Roguelike layer** | Generators, room scripts, boons, elites, boss, run engine | Planned |
-| **M2 — Realtime server** | Sessions, rooms, runner, votes/reconnect, limits | Planned |
-| **M3 — 3D web client** | Screens, R3F rooms, aiming/prediction, HUD, touch | Planned |
-| **M4 — Hardening & release** | E2E, load/perf CI, Docker, docs, playtests, `v0.1.0` | Planned |
+| **M0 — Foundations** | Workspace, tooling, CI, ADRs, agent docs | Complete (F-001–F-007) |
+| **M1a — Core combat** | Protocol, sim, physics, hitscan, enemies, bots | Complete (F-010–F-020) |
+| **M1b — Roguelike layer** | Generators, room scripts, boons, elites, boss, run engine | Complete (F-021–F-032) |
+| **M2 — Realtime server** | Sessions, rooms, runner, votes/reconnect, limits, SEC tests | Complete (F-033–F-041) |
+| **M3 — 3D web client** | Screens, R3F rooms, aiming/prediction, HUD, touch, tests | Complete (F-042–F-054) |
+| **M4 — Hardening & release** | E2E, budgets/load CI, Docker, docs, playtests, `v0.1.0` | Complete (F-055–F-060) |
 
-The task breakdown is in [`docs/backlog.md`](./docs/backlog.md) and on [GitHub Issues](https://github.com/nimibot00/grouperer/issues) (filter by milestone). Bugfixes use `B-nnn` issues and the Bugfix form.
+Task breakdown is in [`docs/backlog.md`](./docs/backlog.md) and on
+[GitHub Issues](https://github.com/nimibot00/grouperer/issues).
 
 ## Contributing
 
-See [`CONTRIBUTING.md`](./CONTRIBUTING.md). Short version: pick an issue, branch `feat/f-nnn-slug` or `fix/b-nnn-slug`, write tests, run `pnpm verify`, commit with Conventional Commits, open a PR with `Closes #<issue>`, wait for green checks.
+See [`CONTRIBUTING.md`](./CONTRIBUTING.md). Short version: pick an issue, branch
+`feat/f-nnn-slug` or `fix/b-nnn-slug`, write tests first, run `pnpm verify`, commit with
+Conventional Commits, open a PR with `Closes #<issue>`, wait for green checks.
 
 ## License
 
-Not yet decided (likely MIT for code and CC BY 4.0 for original content before any public release). Until then, all rights are reserved by the author.
+Not yet decided (likely MIT for code and CC BY 4.0 for original content before any public release).
+Until then, all rights are reserved by the author.
