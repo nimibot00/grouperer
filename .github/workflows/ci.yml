@@ -68,6 +68,37 @@ jobs:
       - name: Build and run E2E suite
         run: pnpm test:e2e
 
+  container:
+    name: Container
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build production image
+        run: docker build --tag grouperer:ci .
+
+      - name: Boot container and verify /healthz + non-root user
+        run: |
+          docker run --detach --name grouperer-ci --publish 3000:3000 \
+            --env NODE_ENV=production \
+            --env PORT=3000 \
+            --env APP_ORIGINS=http://localhost:3000 \
+            grouperer:ci
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/healthz > /tmp/healthz.json; then
+              break
+            fi
+            sleep 1
+          done
+          test "$(cat /tmp/healthz.json)" = '{"ok":true}'
+          test "$(docker exec grouperer-ci id -u)" != "0"
+          curl -fsS -H 'Accept: text/html' http://127.0.0.1:3000/ | grep -q '<div id="root">'
+          docker logs grouperer-ci
+          docker stop grouperer-ci
+          docker rm grouperer-ci
+
   commitlint:
     name: Commit messages
     if: github.event_name == 'pull_request'
