@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { BOON_LIST, RARITY_LABEL } from "../content/boonMeta.js";
 import { Dialog } from "./Dialog.js";
+import { SettingsSection } from "./SettingsSection.js";
 
 export interface HelpOverlayProps {
   readonly isHost: boolean;
@@ -60,6 +61,8 @@ export function HelpOverlay({
             ))}
           </ul>
         </section>
+
+        <SettingsSection />
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-night-700 pt-4">
           {isHost ? (

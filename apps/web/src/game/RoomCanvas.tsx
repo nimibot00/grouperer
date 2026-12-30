@@ -92,11 +92,40 @@ function CameraRig({
   return null;
 }
 
+function ContextWatcher({
+  onContextLost,
+  onContextRestored,
+}: {
+  readonly onContextLost?: (() => void) | undefined;
+  readonly onContextRestored?: (() => void) | undefined;
+}): null {
+  const gl = useThree((state) => state.gl);
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const handleLost = (event: Event): void => {
+      event.preventDefault();
+      onContextLost?.();
+    };
+    const handleRestored = (): void => {
+      onContextRestored?.();
+    };
+    canvas.addEventListener("webglcontextlost", handleLost);
+    canvas.addEventListener("webglcontextrestored", handleRestored);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", handleLost);
+      canvas.removeEventListener("webglcontextrestored", handleRestored);
+    };
+  }, [gl, onContextLost, onContextRestored]);
+  return null;
+}
+
 export interface RoomCanvasProps {
   readonly snapshot: RoomSnapshot;
   readonly session: RoomSession;
   readonly store: NetStore;
   readonly fx: FxSystem;
+  readonly onContextLost?: () => void;
+  readonly onContextRestored?: () => void;
 }
 
 export function RoomCanvas({
@@ -104,6 +133,8 @@ export function RoomCanvas({
   session,
   store,
   fx,
+  onContextLost,
+  onContextRestored,
 }: RoomCanvasProps): React.JSX.Element | null {
   const scene = snapshot.roomScene;
   const initialRig = useMemo(
@@ -137,6 +168,7 @@ export function RoomCanvas({
       <Entities store={store} />
       <FxLayer fx={fx} />
       <Reticle snapshot={snapshot} session={session} store={store} />
+      <ContextWatcher onContextLost={onContextLost} onContextRestored={onContextRestored} />
     </Canvas>
   );
 }

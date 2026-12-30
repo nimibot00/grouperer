@@ -54,8 +54,20 @@ export function attachSocketBridge(
   const onConnectError = (error: unknown): void => {
     const data = (error as { data?: { code?: string } } | null)?.data;
     const code = data?.code;
-    if (handlers.onConnectError) handlers.onConnectError(code, store);
-    else store.setConnection({ status: "error", ...(code ? { errorCode: code } : {}) });
+    if (handlers.onConnectError) {
+      handlers.onConnectError(code, store);
+      return;
+    }
+    if (code !== undefined) {
+      store.setConnection({ status: "error", errorCode: code });
+      return;
+    }
+    const current = store.getState();
+    if (current.snapshot !== null || current.connection.status === "connected") {
+      store.setConnection({ status: "reconnecting" });
+    } else {
+      store.setConnection({ status: "error" });
+    }
   };
   const onSnapshot = (raw: unknown): void => {
     const parsed = RoomSnapshotSchema.safeParse(raw);

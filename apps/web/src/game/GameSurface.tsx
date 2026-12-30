@@ -1,5 +1,5 @@
 import type { RoomSnapshot } from "@grouperer/protocol";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { attachAudio } from "../audio/attach.js";
 import { synthAudio } from "../audio/synth.js";
 import { RoomSession } from "../net/roomSession.js";
@@ -8,7 +8,10 @@ import { appSettings } from "../settings/settings.js";
 import { usePortraitViewport } from "../touch/orientation.js";
 import { RotateOverlay } from "../touch/RotateOverlay.js";
 import { TouchControls } from "../touch/TouchControls.js";
+import { AwayCue } from "../ui/AwayCue.js";
 import { CombatPopups } from "../ui/CombatPopups.js";
+import { ContextLossOverlay } from "../ui/ContextLossOverlay.js";
+import { ControlHints } from "../ui/ControlHints.js";
 import { RoomHud } from "../ui/RoomHud.js";
 import { FxSystem } from "./fxSystem.js";
 import { RoomCanvas } from "./RoomCanvas.js";
@@ -46,6 +49,14 @@ export default function GameSurface({
   const fx = fxRef.current;
   const portrait = usePortraitViewport();
   const [webglOk] = useState(() => supportsWebGL2());
+  const [contextLost, setContextLost] = useState(false);
+  const [canvasKey, setCanvasKey] = useState(0);
+  const handleContextLost = useCallback(() => setContextLost(true), []);
+  const handleContextRestored = useCallback(() => setContextLost(false), []);
+  const retryCanvas = useCallback(() => {
+    setCanvasKey((key) => key + 1);
+    setContextLost(false);
+  }, []);
 
   useEffect(() => {
     const sync = (): void => {
@@ -121,9 +132,20 @@ export default function GameSurface({
         </div>
       ) : (
         <>
-          <RoomCanvas snapshot={snapshot} session={session} store={store} fx={fx} />
+          <RoomCanvas
+            key={canvasKey}
+            snapshot={snapshot}
+            session={session}
+            store={store}
+            fx={fx}
+            onContextLost={handleContextLost}
+            onContextRestored={handleContextRestored}
+          />
+          {contextLost ? <ContextLossOverlay onRetry={retryCanvas} /> : null}
           <TouchControls controller={session.controller} />
           <RoomHud snapshot={snapshot} store={store} />
+          <ControlHints />
+          <AwayCue />
           <CombatPopups fx={fx} />
         </>
       )}
