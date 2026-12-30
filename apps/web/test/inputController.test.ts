@@ -136,6 +136,28 @@ describe("InputController", () => {
     controller.detach();
   });
 
+  it("resolves pointer aim through a camera ray and tracks the ground aim point", () => {
+    const controller = new InputController();
+    const surface = document.createElement("div");
+    document.body.appendChild(surface);
+    controller.attach(surface);
+    const resolve = RoomSession.rayResolver(
+      () => ({
+        origin: { x: 0, y: 10, z: 0 },
+        direction: { x: 2, y: -10, z: 2 },
+      }),
+      { halfW: 10, halfD: 8 },
+    );
+    window.dispatchEvent(new MouseEvent("mousemove", { clientX: 300, clientY: 200 }));
+    const player = createPlayerSimState({ x: 0, z: 0, facingX: 0, facingZ: -1 });
+    const raw = controller.sampleRaw(player, resolve);
+    expect(raw?.aimX).toBeCloseTo(Math.SQRT1_2);
+    expect(raw?.aimY).toBeCloseTo(Math.SQRT1_2);
+    expect(controller.getAimPoint().x).toBeCloseTo(2);
+    expect(controller.getAimPoint().z).toBeCloseTo(2);
+    controller.detach();
+  });
+
   it("supports touch sticks and touch buttons with edge dash and held fire/interact", () => {
     const controller = new InputController();
     controller.setTouchMove(56, 0);

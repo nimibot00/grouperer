@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import type { RoomSnapshot } from "@grouperer/protocol";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GameSurface from "../src/game/GameSurface.js";
 import { InputController } from "../src/net/inputController.js";
@@ -92,7 +92,7 @@ describe("orientation and rotate overlay", () => {
     render(<GameSurface snapshot={snapshot()} store={store} />);
     expect(screen.getByTestId("rotate-overlay")).toBeInTheDocument();
     expect(screen.queryByTestId("room-surface")).not.toBeInTheDocument();
-    await waitFor(() => expect(store.isInputBlocked()).toBe(true));
+    expect(store.isInputBlocked()).toBe(true);
   });
 });
 

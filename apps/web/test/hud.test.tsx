@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import type { GameFrame, RoomSnapshot } from "@grouperer/protocol";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createNetStore } from "../src/net/store.js";
@@ -14,6 +14,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
 });
 
 function snapshot(): RoomSnapshot {
@@ -205,26 +206,112 @@ describe("room HUD", () => {
     expect(screen.getByTestId("objective-panel")).toHaveTextContent(/120\/240/);
   });
 
-  it("announces meaningful transitions and opens host abandon with blocked input", async () => {
-    const user = userEvent.setup();
+  it("announces meaningful transitions deterministically on the poll tick", () => {
+    vi.useFakeTimers();
     const store = createNetStore();
     store.pushFrame(attackFrame());
-    const send = vi.fn(async () => ({ ok: true as const }));
-    render(<RoomHud snapshot={snapshot()} store={store} send={send} pollIntervalMs={10} />);
+    render(<RoomHud snapshot={snapshot()} store={store} pollIntervalMs={125} />);
     store.pushFrame(
       attackFrame({
         t: 6,
         o: { k: "attack", wave: 2, wavesTotal: 2, alive: 1, pending: 0 },
       }),
     );
-    await waitFor(() => expect(screen.getByTestId("hud-live")).toHaveTextContent(/wave 2 of 2/i));
+    act(() => {
+      vi.advanceTimersByTime(125);
+    });
+    expect(screen.getByTestId("hud-live")).toHaveTextContent(/wave 2 of 2/i);
+  });
 
+  it("opens host abandon with blocked input and restores it on cancel", async () => {
+    const user = userEvent.setup();
+    const store = createNetStore();
+    store.pushFrame(attackFrame());
+    const send = vi.fn(async () => ({ ok: true as const }));
+    render(<RoomHud snapshot={snapshot()} store={store} send={send} pollIntervalMs={1000} />);
     await user.click(screen.getByRole("button", { name: /open help/i }));
     expect(store.isInputBlocked()).toBe(true);
     await user.click(screen.getByRole("button", { name: /abandon run/i }));
     expect(screen.getByRole("alertdialog")).toHaveTextContent(/no results or awards are saved/i);
     await user.click(screen.getByRole("button", { name: /keep playing/i }));
     expect(store.isInputBlocked()).toBe(false);
+  });
+
+  it("renders rune, ember and boss objective variants", () => {
+    const base = snapshot();
+    const roomMeta = base.roomMeta;
+    if (roomMeta === undefined) throw new Error("fixture missing roomMeta");
+
+    const runeStore = createNetStore();
+    runeStore.pushFrame(
+      attackFrame({
+        o: {
+          k: "rune",
+          seq: ["moon", "star"],
+          activeIndex: 1,
+          pads: [[0, 0, "moon", 1, 0]],
+        },
+      }),
+    );
+    const rune = render(
+      <RoomHud
+        snapshot={{ ...base, roomMeta: { ...roomMeta, type: "puzzle" } }}
+        store={runeStore}
+        pollIntervalMs={1000}
+      />,
+    );
+    expect(screen.getByTestId("objective-panel")).toHaveTextContent(/rune relay/i);
+    expect(screen.getByTestId("objective-panel")).toHaveTextContent(/1\/2/i);
+    expect(screen.getByLabelText(/moon completed/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/star active/i)).toBeInTheDocument();
+    rune.unmount();
+
+    const emberStore = createNetStore();
+    emberStore.pushFrame(
+      attackFrame({
+        o: {
+          k: "ember",
+          sockets: [
+            [0, 5, 0, "star", 1],
+            [1, -5, 0, "key", 0],
+          ],
+          embers: [[0, 0, 0, 1, 1, 0, 0]],
+        },
+        p: [
+          [1, 0, 0, 1, 0, 100, 100, 0, 8, 0, 0, 0],
+          [2, 50, 50, 0, -1, 100, 100, 0, 0, 0, 0, 0],
+        ],
+      }),
+    );
+    const ember = render(
+      <RoomHud
+        snapshot={{ ...base, roomMeta: { ...roomMeta, type: "puzzle" } }}
+        store={emberStore}
+        pollIntervalMs={1000}
+      />,
+    );
+    expect(screen.getByTestId("objective-panel")).toHaveTextContent(/ember delivery/i);
+    expect(screen.getByTestId("objective-panel")).toHaveTextContent(/1\/2/i);
+    expect(screen.getAllByText(/carrying ember/i).length).toBeGreaterThan(0);
+    ember.unmount();
+
+    const bossStore = createNetStore();
+    bossStore.pushFrame(
+      attackFrame({
+        o: { k: "boss", phase: 2 },
+        n: [[60, 7, 0, 0, 0, -1, 500, 1000, 0, 0, 0]],
+      }),
+    );
+    render(
+      <RoomHud
+        snapshot={{ ...base, roomMeta: { ...roomMeta, type: "boss" } }}
+        store={bossStore}
+        pollIntervalMs={1000}
+      />,
+    );
+    expect(screen.getByTestId("objective-panel")).toHaveTextContent(/the long night/i);
+    expect(screen.getByTestId("objective-panel")).toHaveTextContent(/500\/1000/i);
+    expect(screen.getByTestId("objective-panel")).toHaveTextContent(/phase 2\/3/i);
   });
 
   it("hides abandon for non-hosts", async () => {
