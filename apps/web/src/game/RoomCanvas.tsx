@@ -6,6 +6,7 @@ import { RoomSession } from "../net/roomSession.js";
 import type { NetStore } from "../net/store.js";
 import { Arena } from "./Arena.js";
 import { computeCameraRig } from "./camera.js";
+import { Entities } from "./Entities.js";
 import { Players } from "./Players.js";
 
 function CameraRig({
@@ -102,6 +103,7 @@ export function RoomCanvas({
       <CameraRig halfW={scene.halfW} halfD={scene.halfD} session={session} />
       <Arena scene={scene} />
       <Players snapshot={snapshot} session={session} store={store} />
+      <Entities store={store} />
     </Canvas>
   );
 }
