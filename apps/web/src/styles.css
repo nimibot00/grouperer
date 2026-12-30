@@ -70,8 +70,17 @@ body {
   }
 }
 
+html.reduced-motion *,
+html.reduced-motion *::before,
+html.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
 @media (pointer: coarse) {
-  [data-testid="dash-indicator"] {
+  [data-testid="dash-indicator"],
+  [data-testid="control-hints"] {
     display: none;
   }
 }

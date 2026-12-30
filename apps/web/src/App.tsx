@@ -4,14 +4,25 @@ import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { InvitePage, LandingPage } from "./app/JoinFlow.js";
 import { LobbyPage } from "./app/LobbyPage.js";
 import { MapPage } from "./app/MapPage.js";
+import { noticePresentation } from "./app/notices.js";
 import { ResultsPage } from "./app/ResultsPage.js";
 import { RewardPage } from "./app/RewardPage.js";
+import { synthAudio } from "./audio/synth.js";
 import { errorCopy } from "./lib/errors.js";
 import { connectGameSocket } from "./net/client.js";
 import { useNetState } from "./net/hooks.js";
 import { appNetStore } from "./net/store.js";
+import { applySettingsToDocument } from "./settings/applySettings.js";
+import { appSettings } from "./settings/settings.js";
+import {
+  ConnectionErrorScreen,
+  ReconnectBanner,
+  ReconnectSlowOverlay,
+  SessionReplacedScreen,
+} from "./ui/ConnectionOverlays.js";
 import { ErrorBoundary } from "./ui/ErrorBoundary.js";
 import { ToastViewport } from "./ui/Toast.js";
+import { toastStore } from "./ui/toastStore.js";
 
 const GameSurface = lazy(() => import("./game/GameSurface.js"));
 
@@ -39,26 +50,16 @@ function RoomGate({
   if (snapshot.phase === "results") {
     return <ResultsPage snapshot={snapshot} store={store} />;
   }
-  if (snapshot.phase === "room") {
-    return (
-      <Suspense
-        fallback={
-          <div className="flex min-h-dvh items-center justify-center" role="status">
-            Loading room…
-          </div>
-        }
-      >
-        <GameSurface snapshot={snapshot} store={store} />
-      </Suspense>
-    );
-  }
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-3 p-6 text-center">
-      <h1 className="font-display text-3xl font-bold text-lantern-300">Grouperer</h1>
-      <p className="text-sm text-parchment-200">
-        Room {snapshot.room.code} · {snapshot.phase}
-      </p>
-    </main>
+    <Suspense
+      fallback={
+        <div className="flex min-h-dvh items-center justify-center" role="status">
+          Loading room…
+        </div>
+      }
+    >
+      <GameSurface snapshot={snapshot} store={store} />
+    </Suspense>
   );
 }
 
@@ -90,19 +91,46 @@ export function App({ store = appNetStore }: AppProps): React.JSX.Element {
     };
   }, [store]);
 
-  if (state.snapshot !== null) {
+  useEffect(() => {
+    const apply = (): void => {
+      const settings = appSettings.getState();
+      applySettingsToDocument(settings);
+      synthAudio.setMuted(settings.muted);
+    };
+    apply();
+    return appSettings.subscribe(apply);
+  }, []);
+
+  const snapshotVersion = state.snapshotVersion;
+  useEffect(() => {
+    void snapshotVersion;
+    const notice = store.consumeNotice();
+    if (notice === null) return;
+    const presentation = noticePresentation(notice);
+    toastStore.add(presentation.message, presentation.tone);
+    if (presentation.clearRoom) store.resetRoom();
+  }, [snapshotVersion, store]);
+
+  if (connection.status === "replaced") {
+    return <SessionReplacedScreen />;
+  }
+  if (connection.status === "error") {
     return (
-      <>
-        <ErrorBoundary>
-          <RoomGate snapshot={state.snapshot} store={store} />
-        </ErrorBoundary>
-        <ToastViewport />
-      </>
+      <ConnectionErrorScreen
+        code={connection.errorCode ?? "NETWORK_ERROR"}
+        message={
+          connection.errorCode === undefined ? "Could not connect to the server." : undefined
+        }
+      />
     );
   }
 
-  return (
-    <>
+  const content =
+    state.snapshot !== null ? (
+      <ErrorBoundary>
+        <RoomGate snapshot={state.snapshot} store={store} />
+      </ErrorBoundary>
+    ) : (
       <ErrorBoundary>
         {bootState === "error" ? (
           <main className="flex min-h-dvh flex-col items-center justify-center gap-4 p-6 text-center">
@@ -114,7 +142,7 @@ export function App({ store = appNetStore }: AppProps): React.JSX.Element {
             </p>
             <button
               type="button"
-              className="rounded-lg bg-lantern-400 px-4 py-2 font-semibold text-night-950"
+              className="min-h-11 rounded-lg bg-lantern-400 px-4 py-2 font-semibold text-night-950"
               onClick={() => window.location.reload()}
             >
               Try again
@@ -128,14 +156,13 @@ export function App({ store = appNetStore }: AppProps): React.JSX.Element {
           </Routes>
         )}
       </ErrorBoundary>
-      {connection.status === "reconnecting" ? (
-        <div
-          role="status"
-          className="fixed inset-x-0 bottom-3 mx-auto w-fit rounded-full border border-lantern-400/50 bg-night-800/90 px-4 py-1 text-xs"
-        >
-          Reconnecting…
-        </div>
-      ) : null}
+    );
+
+  return (
+    <>
+      {content}
+      <ReconnectBanner status={connection.status} />
+      <ReconnectSlowOverlay status={connection.status} />
       <ToastViewport />
     </>
   );

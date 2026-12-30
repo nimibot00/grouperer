@@ -10,7 +10,9 @@ import {
 } from "../hud/hudModel.js";
 import { errorCopy } from "../lib/errors.js";
 import { emitCommand } from "../net/client.js";
+import { useNetState } from "../net/hooks.js";
 import { appNetStore, type NetStore } from "../net/store.js";
+import { useSettings } from "../settings/settings.js";
 import { BoonStrip } from "./BoonStrip.js";
 import { ConfirmDialog, HelpOverlay } from "./HelpOverlay.js";
 import { RoomTypeIcon, roomTypeLabel } from "./RoomTypeIcon.js";
@@ -256,6 +258,8 @@ export function RoomHud({
   pollIntervalMs = 125,
 }: RoomHudProps): React.JSX.Element {
   const model = useHudModel(snapshot, store, pollIntervalMs);
+  const settings = useSettings();
+  const netState = useNetState(store);
   const previousModelRef = useRef<HudModel | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -267,6 +271,13 @@ export function RoomHud({
     const message = diffHudAnnouncement(previous, model);
     if (message !== null) setAnnouncement(message);
   }, [model]);
+
+  useEffect(() => {
+    if (netState.connection.status === "reconnecting") {
+      setHelpOpen(false);
+      setConfirmAbandon(false);
+    }
+  }, [netState.connection.status]);
 
   const overlayOpen = helpOpen || confirmAbandon;
   useEffect(() => {
@@ -325,9 +336,11 @@ export function RoomHud({
             </p>
             <h1 className="font-display text-4xl font-bold text-lantern-300">{model.roomTitle}</h1>
             <p className="max-w-lg text-sm text-parchment-200">{model.roomObjectiveText}</p>
-            <p className="mt-2 text-xs text-slate-300">
-              WASD move · Mouse aim + fire · Space dash · Hold E revive / interact
-            </p>
+            {settings.showControlHints ? (
+              <p className="mt-2 text-xs text-slate-300">
+                WASD move · Mouse aim + fire · Space dash · Hold E revive / interact
+              </p>
+            ) : null}
           </section>
         ) : null}
 

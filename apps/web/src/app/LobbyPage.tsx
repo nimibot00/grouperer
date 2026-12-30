@@ -2,6 +2,7 @@ import type { RoomSnapshot } from "@grouperer/protocol";
 import { useEffect, useState } from "react";
 import { errorCopy } from "../lib/errors.js";
 import { emitCommand } from "../net/client.js";
+import { useNetState } from "../net/hooks.js";
 import { appNetStore, type NetStore } from "../net/store.js";
 import { ConfirmDialog, HelpOverlay } from "../ui/HelpOverlay.js";
 import { COLOR_TEXT_CLASS, SymbolMark } from "../ui/SymbolMark.js";
@@ -32,6 +33,14 @@ export function LobbyPage({
   const [helpOpen, setHelpOpen] = useState(false);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const netState = useNetState(store);
+
+  useEffect(() => {
+    if (netState.connection.status === "reconnecting") {
+      setHelpOpen(false);
+      setConfirmAbandon(false);
+    }
+  }, [netState.connection.status]);
 
   const youId = snapshot.you.playerId;
   const isHost = snapshot.room.hostId === youId;
