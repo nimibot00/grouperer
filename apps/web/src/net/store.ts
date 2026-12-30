@@ -1,5 +1,12 @@
-import type { GameEvents, GameFrame, Notice, RoomSnapshot } from "@grouperer/protocol";
+import type {
+  GameEvents,
+  GameEventTuple,
+  GameFrame,
+  Notice,
+  RoomSnapshot,
+} from "@grouperer/protocol";
 import { shouldApplySnapshot } from "@grouperer/protocol";
+import { FrameBuffer } from "./interpolation.js";
 
 export type ConnectionStatus =
   "idle" | "connecting" | "connected" | "reconnecting" | "replaced" | "error";
@@ -15,6 +22,9 @@ export interface NetStoreState {
   readonly connection: ConnectionState;
 }
 
+export type FrameListener = (frame: GameFrame) => void;
+export type EventsListener = (events: GameEvents) => void;
+
 export interface NetStore {
   getState(): NetStoreState;
   /** Apply a room snapshot if it is newer than the last applied version. */
@@ -25,10 +35,22 @@ export interface NetStore {
   subscribe(listener: () => void): () => void;
   /** Returns the current snapshot notice once per snapshot version, else null. */
   consumeNotice(): Notice | null;
-  /** Frame/event hooks extended with interpolation buffering in F-046. */
-  pushFrame(frame: GameFrame): void;
+  pushFrame(frame: GameFrame, arrivalMs?: number): void;
   pushEvents(events: GameEvents): void;
+  subscribeFrames(listener: FrameListener): () => void;
+  subscribeEvents(listener: EventsListener): () => void;
+  drainEvents(): GameEventTuple[];
   getLatestFrame(): GameFrame | null;
+  getFrameBuffer(): FrameBuffer;
+  getLatestTick(): number;
+  getLatestEpoch(): number;
+}
+
+function defaultNowMs(): number {
+  if (typeof performance !== "undefined" && typeof performance.now === "function") {
+    return performance.now();
+  }
+  return Date.now();
 }
 
 export function createNetStore(): NetStore {
@@ -37,9 +59,13 @@ export function createNetStore(): NetStore {
     snapshotVersion: null,
     connection: { status: "idle" },
   };
-  let latestFrame: GameFrame | null = null;
+  const frameBuffer = new FrameBuffer();
+  let eventsQueue: GameEventTuple[] = [];
+  let eventCounter = 0;
   const shownNotices = new Set<string>();
   const listeners = new Set<() => void>();
+  const frameListeners = new Set<FrameListener>();
+  const eventListeners = new Set<EventsListener>();
   const notify = (): void => {
     for (const listener of listeners) listener();
   };
@@ -56,7 +82,8 @@ export function createNetStore(): NetStore {
       return true;
     },
     resetRoom() {
-      latestFrame = null;
+      frameBuffer.reset();
+      eventsQueue = [];
       setState({ ...state, snapshot: null, snapshotVersion: null });
     },
     setConnection(connection) {
@@ -82,20 +109,52 @@ export function createNetStore(): NetStore {
       shownNotices.add(key);
       return snapshot.notice;
     },
-    pushFrame(frame) {
-      if (
-        latestFrame === null ||
-        frame.e > latestFrame.e ||
-        (frame.e === latestFrame.e && frame.t >= latestFrame.t)
-      ) {
-        latestFrame = frame;
-      }
+    pushFrame(frame, arrivalMs = defaultNowMs()) {
+      if (!frameBuffer.push(frame, arrivalMs)) return;
+      for (const listener of frameListeners) listener(frame);
     },
-    pushEvents(_events) {
-      // Event delivery is consumed by the FX/audio layer in F-049.
+    pushEvents(events) {
+      if (events.e < frameBuffer.getEpoch()) return;
+      for (const tuple of events.ev) {
+        eventsQueue.push(tuple);
+        eventCounter += 1;
+      }
+      if (eventCounter > 1024) {
+        const drop = eventCounter - 512;
+        eventsQueue = eventsQueue.slice(drop);
+        eventCounter = eventsQueue.length;
+      }
+      for (const listener of eventListeners) listener(events);
+    },
+    subscribeFrames(listener) {
+      frameListeners.add(listener);
+      return () => {
+        frameListeners.delete(listener);
+      };
+    },
+    subscribeEvents(listener) {
+      eventListeners.add(listener);
+      return () => {
+        eventListeners.delete(listener);
+      };
+    },
+    drainEvents() {
+      const drained = eventsQueue;
+      eventsQueue = [];
+      eventCounter = 0;
+      return drained;
     },
     getLatestFrame() {
-      return latestFrame;
+      return frameBuffer.latest();
+    },
+    getFrameBuffer() {
+      return frameBuffer;
+    },
+    getLatestTick() {
+      return frameBuffer.latestTick();
+    },
+    getLatestEpoch() {
+      return frameBuffer.getEpoch();
     },
   };
 }
