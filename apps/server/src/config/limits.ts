@@ -17,4 +17,17 @@ export const SERVER_LIMITS = {
   runnerTickMs: 50,
   runnerMaxAccumulatorMs: 250,
   runnerMaxTicksPerWake: 5,
+  /** Input token bucket: 35 frames/s sustained, burst 40 (C2 section 1). */
+  inputFramesPerSecond: 35,
+  inputBurst: 40,
+  /** 60 dropped/violation input frames within 10 s disconnects the socket. */
+  inputViolationLimit: 60,
+  inputViolationWindowMs: 10_000,
+  /** Non-input commands: 10/min per session. */
+  commandPerMinute: 10,
+  commandRateWindowMs: 60_000,
+  /** Room create/join: 20/min per IP. */
+  joinCreatePerMinute: 20,
+  /** Periodic limit-state cleanup cadence. */
+  limitCleanupIntervalMs: 60_000,
 } as const;
