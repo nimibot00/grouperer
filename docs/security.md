@@ -32,6 +32,30 @@
 - `TRUST_PROXY` is strict (`false` unless explicitly `true`); `APP_ORIGINS` is required in
   production and parsed as normalized exact origins.
 
+### Hardening & release (M4)
+
+- **E2E fast-balance guard (F-055):** `e2eFastBalance` is enabled only when `NODE_ENV=test` and
+  `E2E_FAST_BALANCE=1`; production logs `fast_balance_ignored` and ignores it. No client input or
+  endpoint can toggle it. Tests: `apps/server/test/fastBalanceGuard.test.ts`,
+  `packages/game/test/fastBalance.test.ts`.
+- **E2E automation hook isolation:** the web autopilot hook is compiled only in the `e2e` Vite
+  mode (`__E2E_BUILD__`); production builds dead-code-eliminate it and `scripts/check-budgets.mjs`
+  rejects E2E/axe assets in production `dist`. The hook submits ordinary server-validated
+  `InputFrame` intents only.
+- **Boundary & budget enforcement (F-056):** `scripts/check-boundaries.mjs` scans web package deps
+  and imports for `game`/server references; `scripts/check-budgets.mjs` enforces initial ≤250 KB /
+  game route ≤700 KB gzip; `scripts/check-frame-budget.mjs` enforces ≤6 KB frames;
+  `scripts/load-smoke.mjs` runs short 4-player bot load smoke in CI.
+- **Container hardening (F-057):** multi-stage `node:26.15.1-slim` image, production-only deps,
+  non-root `node` user, `/healthz` healthcheck, no secrets/origins baked (supplied at runtime);
+  `.dockerignore` excludes git/env/tests/coverage; CI boots the image and verifies `/healthz`,
+  SPA HTML and non-root UID.
+- **Supply chain/CI:** frozen lockfile, production audit, SHA-pinned actions, `contents: read`;
+  commitlint on PRs.
+- **Client privacy/recovery:** session cookie is HttpOnly/SameSite=Lax/Secure-in-prod; no
+  third-party scripts/analytics; recovery/settings state is localStorage-only (no secrets/tokens);
+  logs contain event ids/counts only.
+
 ## SEC test mapping
 
 | ID | Control | Tests / status |
@@ -46,7 +70,8 @@
 | SEC-DOS-01 | Frame/transport caps, rate limits, room/entity caps | `sessionHttp.test.ts`, `socketAuth.test.ts`, `securityLimits.test.ts` (session/input/command/join rate limits, active-room cap, 8 KB buffer close), `fullRunIntegration.test.ts` (frame/event/snapshot budgets) |
 | SEC-XSS-01 | Name validation, escaping, CSP | Protocol name validation tests (`packages/protocol/test/*`), `httpHardening.test.ts` CSP/static serving |
 | SEC-BOUNDARY-01 | Web never imports game/server | `scripts/check-boundaries.mjs` (runs in `pnpm verify`/CI; scans web package deps + source imports), Playwright lazy-chunk check (`tests/e2e/run.spec.ts`) |
-| SEC-SUPPLY-01 | Frozen lockfile, production audit, pinned actions | `.github/workflows/ci.yml` |
+| SEC-SUPPLY-01 | Frozen lockfile, production audit, pinned actions, non-root container | `.github/workflows/ci.yml`, `Dockerfile`, `tests/tooling/dockerfile.test.ts` |
+| SEC-E2E-01 | Guarded fast-balance profile and E2E hook not present in production | `apps/server/test/fastBalanceGuard.test.ts`, `packages/game/test/fastBalance.test.ts`, `scripts/check-budgets.mjs` |
 
 ## Integration test tools
 

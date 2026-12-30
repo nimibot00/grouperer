@@ -10,6 +10,7 @@ This directory records the decisions that shape Grouperer. ADRs are immutable on
 | [0004](./0004-anonymous-sessions-and-in-memory-rooms.md) | Anonymous sessions and in-memory rooms | Accepted |
 | [0005](./0005-security-baseline.md) | Security baseline for the realtime co-op roguelike | Accepted |
 | [0006](./0006-procedural-art-audio-and-testing-strategy.md) | Procedural zero-asset art/audio, testing and CI strategy | Accepted |
+| [0007](./0007-hardening-e2e-profile-and-container-release.md) | Hardening, guarded E2E profile, container release | Accepted |
 
 ## Template for new ADRs
 
