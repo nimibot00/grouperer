@@ -86,7 +86,10 @@ export function RewardPage({
   const percent = countdownPercent(remainingMs, totalMs);
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-5 px-3 py-5 sm:px-6">
+    <main
+      data-testid="screen-reward"
+      className="mx-auto flex min-h-dvh w-full max-w-6xl flex-col gap-5 px-3 py-5 sm:px-6"
+    >
       <header className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <p className="text-xs font-semibold tracking-[0.25em] text-teal-300 uppercase">

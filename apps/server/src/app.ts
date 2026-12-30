@@ -1,4 +1,5 @@
 import { fileURLToPath } from "node:url";
+import { setFastBalanceEnabled } from "@grouperer/game";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Server as SocketIOServer } from "socket.io";
 import { type AppConfig, loadConfig } from "./config/env.js";
@@ -48,6 +49,14 @@ export function createApp(options: CreateAppOptions = {}): AppHandle {
     trustProxy: config.trustProxy,
     bodyLimit: SERVER_LIMITS.maxSocketBufferBytes,
   });
+
+  if (config.nodeEnv === "production" && process.env.E2E_FAST_BALANCE === "1") {
+    app.log.warn(
+      { event: "fast_balance_ignored" },
+      "E2E_FAST_BALANCE is ignored outside NODE_ENV=test",
+    );
+  }
+  setFastBalanceEnabled(config.e2eFastBalance);
 
   registerSecurityHeaders(app, config);
   registerHealthRoute(app);

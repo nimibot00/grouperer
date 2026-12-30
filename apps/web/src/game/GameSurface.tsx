@@ -17,6 +17,8 @@ import { FxSystem } from "./fxSystem.js";
 import { RoomCanvas } from "./RoomCanvas.js";
 import { supportsWebGL2 } from "./webgl.js";
 
+declare const __E2E_BUILD__: boolean;
+
 export interface GameSurfaceProps {
   readonly snapshot: RoomSnapshot;
   readonly store?: NetStore;
@@ -88,6 +90,20 @@ export default function GameSurface({
   useEffect(() => {
     return () => {
       session.dispose();
+    };
+  }, [session]);
+
+  useEffect(() => {
+    if (!__E2E_BUILD__) return;
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
+    void import("../e2e/e2eHook.js").then(({ attachE2eHook }) => {
+      if (cancelled) return;
+      cleanup = attachE2eHook(session);
+    });
+    return () => {
+      cancelled = true;
+      cleanup?.();
     };
   }, [session]);
 

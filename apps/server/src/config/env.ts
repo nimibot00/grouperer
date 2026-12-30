@@ -16,6 +16,8 @@ export interface AppConfig {
   readonly secureCookies: boolean;
   readonly sessionTtlMs: number;
   readonly sessionSweepIntervalMs: number;
+  /** Guarded E2E fast-balance profile (true only when NODE_ENV=test and E2E_FAST_BALANCE=1). */
+  readonly e2eFastBalance: boolean;
 }
 
 const DEFAULT_DEV_ORIGINS = ["http://localhost:5173", "http://localhost:3000"] as const;
@@ -29,6 +31,7 @@ const RawEnvSchema = z.object({
   TRUST_PROXY: z.string().default("false"),
   MAX_ACTIVE_ROOMS: z.coerce.number().int().min(1).max(10_000).default(100),
   LOG_LEVEL: z.enum(LOG_LEVELS).default("info"),
+  E2E_FAST_BALANCE: z.string().optional(),
 });
 
 function parseOrigins(raw: string | undefined, nodeEnv: NodeEnv): string[] {
@@ -83,5 +86,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     secureCookies: nodeEnv === "production",
     sessionTtlMs: SERVER_LIMITS.sessionTtlMs,
     sessionSweepIntervalMs: SERVER_LIMITS.sessionSweepIntervalMs,
+    e2eFastBalance: nodeEnv === "test" && raw.E2E_FAST_BALANCE === "1",
   };
 }

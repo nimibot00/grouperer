@@ -5,6 +5,7 @@ import { applyDamage } from "../combat/damage.js";
 import type { EnemyProjectile } from "../combat/projectiles.js";
 import type { EliteKind } from "../content/elites.js";
 import { BIG_BULLY_CONFIG, BIG_ROLLER_CONFIG } from "../content/elites.js";
+import { fastBalance } from "../content/fastBalance.js";
 import type { GameEvent } from "../events.js";
 import { clampKnockback } from "../physics/collision.js";
 
@@ -66,6 +67,7 @@ export function createEliteRuntime(
   options: CreateEliteRuntimeOptions = {},
 ): EliteRuntimeState {
   if (kind === "bully") {
+    const fast = fastBalance();
     return {
       kind: "bully",
       id,
@@ -73,8 +75,14 @@ export function createEliteRuntime(
       windupTicksRemaining: 0,
       recoverTicksRemaining: 0,
       stunTicksRemaining: 0,
-      slamCooldownTicks: 0,
-      chargeCooldownTicks: 0,
+      slamCooldownTicks:
+        fast === null
+          ? 0
+          : Math.round(BIG_BULLY_CONFIG.slamCooldownTicks * fast.eliteBossTimerMult),
+      chargeCooldownTicks:
+        fast === null
+          ? 0
+          : Math.round(BIG_BULLY_CONFIG.chargeCooldownTicks * fast.eliteBossTimerMult),
       targetId: null,
       anchorX: 0,
       anchorZ: 0,
@@ -92,7 +100,9 @@ export function createEliteRuntime(
     vx: options.initialVelocityX ?? seededDirX * BIG_ROLLER_CONFIG.speed,
     vz: options.initialVelocityZ ?? seededDirZ * BIG_ROLLER_CONFIG.speed,
     slowTicksRemaining: 0,
-    ringTimerTicks: BIG_ROLLER_CONFIG.ringIntervalTicks,
+    ringTimerTicks: Math.round(
+      BIG_ROLLER_CONFIG.ringIntervalTicks * (fastBalance()?.eliteBossTimerMult ?? 1),
+    ),
     stopTicksRemaining: 0,
     ringBaseAngle: options.ringBaseAngle ?? 0,
     seededDirX,
@@ -167,7 +177,9 @@ function applyPlayerHit(
   knockback: { x: number; z: number } | null,
   knockbackSpeed: number,
 ): { target: CombatActor; applied: number; doorstopBlocked: number } {
-  const result = applyDamage(target, { rawDamage, source: "enemy", doorstopTier });
+  const fast = fastBalance();
+  const scaled = fast === null ? rawDamage : Math.round(rawDamage * fast.enemyDamageMult);
+  const result = applyDamage(target, { rawDamage: scaled, source: "enemy", doorstopTier });
   let updated = result.target;
   const applied = result.outcome.applied;
   if (applied > 0 && knockback !== null && knockbackSpeed > 0) {
