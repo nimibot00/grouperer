@@ -1,14 +1,64 @@
 import type { RoomSnapshot } from "@grouperer/protocol";
+import { useEffect, useRef, useState } from "react";
+import { RoomSession } from "../net/roomSession.js";
+import { appNetStore, type NetStore } from "../net/store.js";
+import { RoomCanvas } from "./RoomCanvas.js";
+import { supportsWebGL2 } from "./webgl.js";
 
 export interface GameSurfaceProps {
   readonly snapshot: RoomSnapshot;
+  readonly store?: NetStore;
 }
 
-/** Lazy-loaded room chunk entry. The R3F canvas is wired in F-047. */
-export default function GameSurface({ snapshot }: GameSurfaceProps): React.JSX.Element {
+/**
+ * Lazy-loaded room chunk: owns the per-room input/prediction session and R3F canvas.
+ * Three.js/R3F stay out of the initial bundle through this dynamic import boundary.
+ */
+export default function GameSurface({
+  snapshot,
+  store = appNetStore,
+}: GameSurfaceProps): React.JSX.Element {
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const sessionRef = useRef<RoomSession | null>(null);
+  if (sessionRef.current === null) sessionRef.current = new RoomSession({ store });
+  const session = sessionRef.current;
+  const [webglOk] = useState(() => supportsWebGL2());
+
+  useEffect(() => {
+    if (!webglOk) return;
+    session.start(surfaceRef.current ?? undefined);
+    return () => {
+      session.dispose();
+    };
+  }, [session, webglOk]);
+
+  if (!webglOk) {
+    return (
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-3 bg-night-950 p-6 text-center text-parchment-50">
+        <h1 className="font-display text-2xl font-bold text-lantern-300">WebGL2 is required</h1>
+        <p className="max-w-md text-sm text-parchment-200" role="alert">
+          Grouperer draws its rooms with WebGL2. Enable hardware acceleration or open the game in a
+          recent desktop or mobile browser.
+        </p>
+      </main>
+    );
+  }
+
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-night-950 p-4 text-parchment-50">
-      <p className="text-sm text-parchment-200">Preparing {snapshot.roomMeta?.title ?? "room"}…</p>
+    <div
+      ref={surfaceRef}
+      role="application"
+      aria-label="3D room view"
+      data-testid="room-surface"
+      className="relative h-dvh w-full touch-none overflow-hidden bg-night-950 select-none"
+    >
+      {snapshot.roomScene === undefined ? (
+        <div className="flex h-full items-center justify-center" role="status">
+          Preparing the room…
+        </div>
+      ) : (
+        <RoomCanvas snapshot={snapshot} session={session} store={store} />
+      )}
     </div>
   );
 }

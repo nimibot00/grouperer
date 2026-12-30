@@ -18,9 +18,15 @@ function InviteRoute(): React.JSX.Element {
   return <InvitePage code={params.code ?? ""} />;
 }
 
-function RoomGate({ snapshot }: { readonly snapshot: RoomSnapshot }): React.JSX.Element {
+function RoomGate({
+  snapshot,
+  store = appNetStore,
+}: {
+  readonly snapshot: RoomSnapshot;
+  readonly store?: typeof appNetStore;
+}): React.JSX.Element {
   if (snapshot.phase === "lobby") {
-    return <LobbyPage snapshot={snapshot} />;
+    return <LobbyPage snapshot={snapshot} store={store} />;
   }
   if (snapshot.phase === "map") {
     return <MapPage snapshot={snapshot} />;
@@ -34,7 +40,7 @@ function RoomGate({ snapshot }: { readonly snapshot: RoomSnapshot }): React.JSX.
           </div>
         }
       >
-        <GameSurface snapshot={snapshot} />
+        <GameSurface snapshot={snapshot} store={store} />
       </Suspense>
     );
   }
@@ -80,7 +86,7 @@ export function App({ store = appNetStore }: AppProps): React.JSX.Element {
     return (
       <>
         <ErrorBoundary>
-          <RoomGate snapshot={state.snapshot} />
+          <RoomGate snapshot={state.snapshot} store={store} />
         </ErrorBoundary>
         <ToastViewport />
       </>
