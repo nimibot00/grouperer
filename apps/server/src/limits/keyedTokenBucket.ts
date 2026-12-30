@@ -47,6 +47,11 @@ export class KeyedTokenBucket {
     return false;
   }
 
+  /** Forget the state for one key (e.g., session disconnect). */
+  delete(key: string): void {
+    this.buckets.delete(key);
+  }
+
   /** Drop buckets that have refilled completely and have been idle for a full window. */
   cleanup(nowMs: number): number {
     let removed = 0;
