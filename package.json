@@ -17,6 +17,7 @@
     "format:check": "biome format .",
     "hooks:install": "simple-git-hooks",
     "lint": "biome check .",
+    "start": "node apps/server/dist/main.js",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:game": "vitest run packages/game",

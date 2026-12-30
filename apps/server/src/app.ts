@@ -1,8 +1,12 @@
+import { fileURLToPath } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import { Server as SocketIOServer } from "socket.io";
 import { type AppConfig, loadConfig } from "./config/env.js";
 import { SERVER_LIMITS } from "./config/limits.js";
+import { registerHealthRoute } from "./http/healthRoute.js";
+import { registerSecurityHeaders } from "./http/securityHeaders.js";
 import { registerSessionRoute } from "./http/sessionRoute.js";
+import { registerStaticSpa } from "./http/staticSpa.js";
 import { KeyedTokenBucket } from "./limits/keyedTokenBucket.js";
 import { attachRoomGateway, type RoomGateway } from "./realtime/roomGateway.js";
 import { attachSocketGateway, type SocketGateway } from "./realtime/socketAuth.js";
@@ -10,11 +14,15 @@ import { RoomService } from "./rooms/roomService.js";
 import { SessionService } from "./sessions/service.js";
 import { type ServerClock, systemClock } from "./util/clock.js";
 
+const DEFAULT_STATIC_DIR = fileURLToPath(new URL("../../web/dist", import.meta.url));
+
 export interface CreateAppOptions {
   readonly config?: AppConfig;
   readonly clock?: ServerClock;
   /** Set false to silence Fastify logs in tests. */
   readonly logger?: boolean;
+  /** Built web assets directory; `null` disables static serving (API-only tests). */
+  readonly staticDir?: string | null;
 }
 
 export interface AppHandle {
@@ -41,6 +49,8 @@ export function createApp(options: CreateAppOptions = {}): AppHandle {
     bodyLimit: SERVER_LIMITS.maxSocketBufferBytes,
   });
 
+  registerSecurityHeaders(app, config);
+  registerHealthRoute(app);
   const sessionRateLimiter = new KeyedTokenBucket({
     capacity: SERVER_LIMITS.sessionPerMinute,
     refillTokens: SERVER_LIMITS.sessionPerMinute,
@@ -60,6 +70,8 @@ export function createApp(options: CreateAppOptions = {}): AppHandle {
   });
 
   registerSessionRoute(app, { sessions, rateLimiter: sessionRateLimiter, config, clock });
+  const staticDir = options.staticDir === undefined ? DEFAULT_STATIC_DIR : options.staticDir;
+  registerStaticSpa(app, staticDir);
 
   const io = new SocketIOServer(app.server, {
     path: "/socket.io/",
@@ -83,12 +95,13 @@ export function createApp(options: CreateAppOptions = {}): AppHandle {
     log: app.log,
   });
 
-  app.addHook("onClose", async () => {
+  app.addHook("preClose", async () => {
     roomGateway.dispose();
     rooms.dispose();
     socketGateway.dispose();
     sessions.dispose();
-    await io.close();
+    io.disconnectSockets(true);
+    io.engine.close();
   });
 
   return {
