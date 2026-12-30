@@ -35,7 +35,9 @@ Exact rules and balance tables live in [`PLAN.md`](./PLAN.md),
 [`docs/system-contracts.md`](./docs/system-contracts.md) and
 [`docs/generators.md`](./docs/generators.md). Design intent and playtest notes are in
 [`docs/game-design.md`](./docs/game-design.md); architecture in
-[`docs/architecture.md`](./docs/architecture.md).
+[`docs/architecture.md`](./docs/architecture.md); release notes in
+[`CHANGELOG.md`](./CHANGELOG.md) and the completed G-4 checklist in
+[`docs/release-checklist.md`](./docs/release-checklist.md).
 
 | Lobby | Lantern map |
 | --- | --- |

@@ -73,6 +73,16 @@ socket buffer limits and security headers intact. Do not strip the `Set-Cookie` 
 - Because rooms are in-memory, restarting or scaling horizontally drops active rooms and sessions.
 - Rollback: redeploy the previous image tag; no database migrations exist for `v0.1.0`.
 
+## Releases
+
+Version tags follow SemVer (`v0.1.0` first). Pushing a `v*` tag runs
+`.github/workflows/release.yml`, which checks that the tag matches `package.json`, runs the
+production audit, `pnpm verify`, the short load smoke and `docker build`, extracts the curated
+`CHANGELOG.md` section with `scripts/capture-release-notes.mjs`, and publishes a GitHub Release.
+The workflow has `contents: write` only in the release job (top-level permission is read) and
+does not push images or deploy; production deployment remains manual and approved following this
+document. The release gate checklist lives in [`docs/release-checklist.md`](./release-checklist.md).
+
 ## CI gates
 
 `Quality` runs `pnpm verify` (includes bundle gzip budgets, dependency boundary check, frame budget)
