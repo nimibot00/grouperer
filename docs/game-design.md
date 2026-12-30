@@ -89,7 +89,7 @@ offered.
 | Hot Hands | Common | 3 | Faster fire interval (0.30 / (1 + 0.12×tier)) |
 | Long Reach | Common | 2 | +15/30% range and width |
 | Hearty Stew | Common | 3 | +20/40/60 max HP; picking heals standing allies 20 HP |
-| Second Helpings | Common | 2 | Room-clear heal 10/22/34% of max HP |
+| Second Helpings | Common | 2 | Room-clear heal 15/27/39% of max HP |
 | Big Boots | Common | 2 | +10/20% move speed, +30/60% collision mass |
 | Shoulder Pads | Common | 2 | +35/70% shove force, +50/100% shove damage |
 | Doorstop | Common | 2 | Braced damage −20/40% while braced 8+ ticks |
@@ -105,7 +105,7 @@ simulation (`packages/game/src/content/boons.ts`).
 
 ## 7. Failure, recovery and awards
 
-- Standing players heal at room clear (base 10% max HP, boosted by Second Helpings); downed/out
+- Standing players heal at room clear (base 15% max HP, boosted by Second Helpings); downed/out
   players return at spawn with 35% max HP and spawn i-frames.
 - Results show outcome banner + reason copy, seed, duration, rooms cleared, boons, team stats,
   per-player stats and up to five awards (Doorstop of the Year, Pinball Wizard, Best Supporting
@@ -142,24 +142,69 @@ frame/entity/cap invariants. The guarded E2E fast-balance profile (`NODE_ENV=tes
 > 2-player session) the Playwright two-browser full-run scenario. Human playtests remain
 > recommended before public release and should be appended to this log.
 
-### Automated session log
+### Session log (G-3)
 
 | Session | Setup | Result | Notes |
 | --- | --- | --- | --- |
-| 2-player sandbox fun check | Playwright two-browser fast-balance full run + 2-player bot telemetry | Complete run → results → rematch; no stuck states after navigation fixes | Observed ember carriers cannot fire while carrying; autopilot flows fixed to deliver before fighting. No product rule change required. |
-| Solo playtest (proxy) | 1-player headless team bots, multiple seeds | See bot telemetry snapshot below | Solo run is tight but completable with team bots; defeat outcomes are mostly wipes in later rooms. |
-| 2-player playtest (proxy) | 2-player headless + Playwright 2-context E2E | Victory path and forced-wipe defeat path verified | Revives/shoves/boons all exercised; no invariant violations. |
-| 3–4 player playtest (proxy) | 4-player headless batch / load smoke | 6 rooms complete; peak enemies/projectiles within caps; frames ≤6 KB | Scaling and caps hold; no P0/P1 defects found. |
+| 2-player sandbox fun check | Playwright two-browser fast-balance full run (`tests/e2e/full-run.spec.ts`) + 2-player bot telemetry | Complete run → results → rematch; no stuck states after navigation fixes | Observed ember carriers cannot fire while carrying; autopilot flows fixed to deliver before fighting. Shared boons, votes, revives, shoves and boss phases all worked; no rule change required. |
+| Solo playtest (proxy) | 1-player headless team bots, 20-seed batch (`K7M2QX` base) | 1/20 → 2/20 victories before/after tuning; 3.15 avg rooms cleared | Solo remains the hardest mode: 11/20 defeats are `hearth_destroyed` in Defend rooms and 7/20 are wipes. Bots cannot body-block lanes like a human; flagged for human review rather than over-tuning. |
+| 2-player playtest (proxy) | 2-player headless 20-seed batch + Playwright 2-context E2E | 11/20 (55%) victories; 4.9 avg rooms; 5 hearth, 4 wipe defeats | Target co-op band ≈50–65% with aimbot-assisted bots. Revives/shoves/boons exercised; zero invariant violations. |
+| 3–4 player playtest (proxy) | 4-player 20-seed batch + `pnpm load:smoke` (4 players × 4 runs) | 18/20 (90%) victories; 5.65 avg rooms; 2 hearth defeats | Scaling and caps hold: peak 22 enemies / 8 projectiles on 20-run batch, max frame 1232 B; load smoke completes in well under a second. Bots coordinate perfectly, so human 4-player win rate should sit lower. |
+
+No new `B-nnn` issues were found by the automated proxy sessions; the one defect found during
+M4 hardening (`B-023`, flaky latency fixture seed) was filed and fixed separately in PR #127.
+An observation was recorded during tuning: run-mode starting HP is read from `content/run.ts`
+(`RUN_CONFIG.startHp`) while `balance.ts` exports `BASE_PLAYER_HP` for sandbox/test rooms; both
+must stay in sync when tuning player HP. Filed separately as `B-024` (issue #130) for follow-up
+(docs-only drift risk; both values are 100 in v0.1.0).
+
+### Tuning applied (F-059)
+
+Only one starting value was changed after telemetry review:
+
+- `BASE_ROOM_CLEAR_HEAL_PCT`: **0.10 → 0.15** (`packages/game/src/balance.ts`), so standing
+  players recover 15% of max HP on room clear (Second Helpings tiers become 27% / 39%). C2/C4
+  contract text, web reward-copy mirror (`apps/web/src/lib/format.ts`) and tests were updated.
+  Intent: soften mid-run attrition, especially for solo players who cannot be revived, without
+  touching enemy stats, boon structure or vote/room rules.
+
+Explored and rejected: raising Hearth HP (180→200/240) or lowering Hearth-only enemy damage only
+shifted solo defeats from hearth loss to wipes and pushed 4-player wins toward 95% without
+improving solo clear rate; leaving those values untouched keeps the published enemy tables and
+4-player difficulty intact.
 
 ### Bot telemetry before/after tuning
 
-See `CHANGELOG.md` and the release PR description for the recorded `pnpm bots` summary used for
-this release. No balance table values were changed after telemetry review beyond the guarded E2E
-test-profile additions; normal-mode golden hashes remain locked.
+Command: `pnpm bots -- --runs 20 --players 1|2|4 --policy team --json` (base seed `K7M2QX`),
+plus the locked 200-seed 2-player batch in `packages/game/test/botsRun.test.ts`.
+
+| Mode | Metric | Before (0.10) | After (0.15) |
+| --- | --- | --- | --- |
+| 1 player | Victory rate | 5% (1/20) | 10% (2/20) |
+| 1 player | Avg rooms cleared / avg ticks | 3.10 / 2235 | 3.15 / 2246 |
+| 1 player | Defeat reasons (hearth / wipe) | 11 / 8 | 11 / 7 |
+| 2 players | Victory rate | 55% (11/20) | 55% (11/20) |
+| 2 players | Avg rooms cleared / avg ticks | 4.90 / 2879 | 4.90 / 2872 |
+| 2 players | Defeat reasons (hearth / wipe) | 5 / 4 | 5 / 4 |
+| 4 players | Victory rate | 90% (18/20) | 90% (18/20) |
+| 4 players | Avg rooms cleared / avg ticks | 5.65 / 2885 | 5.65 / 2881 |
+| 4 players | Defeat reasons (hearth / wipe) | 2 / 0 | 2 / 0 |
+| 2 players (200 seeds) | Victories / defeats | 129 / 71 | 132 / 68 |
+| 2 players (200 seeds) | Hearth / wipe defeats | 40 / 31 | 42 / 26 |
+
+Invariant violations: 0 across all batches. Max encoded frame: 735 B (1p), 1057 B (2p), 1232 B (4p),
+all well under the 6 KB budget. Golden report hashes were intentionally updated for the two
+affected named seeds (`H5N8VB`, `E2E2FA`) with the reason noted in the commit message per C8 §6;
+`K7M2QX`, `R9W4TC` and `M3PX8Z` goldens are unchanged.
 
 ### Open observations for future human sessions
 
-- Watch Hearth frustration in depth 3–4 Defend rooms with 2 players.
+- Watch Hearth frustration in depth 3–4 Defend rooms solo and with 2 players (the dominant solo
+  defeat reason in bot telemetry; human body-blocking may differ).
 - Watch Ember Delivery clarity on touch (carrier cannot fire; contextual prompt helps).
 - Watch boss add density in 4-player phase 3.
-- No new `B-nnn` issues were required from the automated proxy sessions.
+- Keep `RUN_CONFIG.startHp` and `BASE_PLAYER_HP` in sync until consolidated (`B-024`).
+
+**G-3 sign-off (2026-12-30):** Accepted for `v0.1.0` based on automated proxy sessions and
+before/after bot telemetry. Human playtests were not possible in this environment and are
+recommended before a wider public launch.

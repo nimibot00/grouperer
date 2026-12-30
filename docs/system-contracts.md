@@ -175,7 +175,7 @@ type InputFrame = {
 | **Ember carrying** | Carrier move speed ×0.85; cannot fire; can dash (shove works); can revive. On taking positive damage (after i-frames/Doorstop, including ally beam damage) the ember drops: position = carrier's position, roll direction = normalized horizontal direction from damage source to carrier (if no source, opposite facing; if zero, (0,1)), roll 2.5 u at 7.14 u/s for 0.35 s (7 ticks), stops early at static circles/bounds, pickup lock 0.6 s. Downed/out carriers drop automatically. |
 | **Downed** | Can crawl at 1.2 u/s using move input; cannot fire, dash, interact; solid; ignored by enemies/orbs/AoE; bleed-out 25 s. Any tick taking damage? No damage can be applied to downed players by any source (ally beams skip downed). |
 | **Out** | At bleed-out 0: collider removed, untargetable, no input. Returns at room clear. |
-| **Room-clear recovery** | On clear, before the 1.2 s cleared phase: standing players heal `round(maxHp × (0.10 + 0.12 × Second Helpings tier))` (cap maxHp); downed/out players are placed at their spawn slot with `max(1, round(maxHp × 0.35))` HP, standing, i-frames 20 ticks, bleed/revive cleared; all projectiles/telegraphs removed; ember carry states cleared. |
+| **Room-clear recovery** | On clear, before the 1.2 s cleared phase: standing players heal `round(maxHp × (0.15 + 0.12 × Second Helpings tier))` (cap maxHp); downed/out players are placed at their spawn slot with `max(1, round(maxHp × 0.35))` HP, standing, i-frames 20 ticks, bleed/revive cleared; all projectiles/telegraphs removed; ember carry states cleared. |
 | **Start of room** | 40-tick intro (inputs closed, actors static, 20-tick spawn i-frames applied when active begins); at tick 40 active begins, input epoch increments, enemy batch schedules use tick relative to active start (tick 0). |
 
 ### 6. Client prediction, reconciliation, interpolation
@@ -298,7 +298,7 @@ Team stats always shown; awards cosmetic.
 
 ### 2. Boon table (numeric rules are normative; all values are starting balance)
 
-`baseHP=100`, base move 5.2 u/s, base interval 0.30 s, base beam 14 dmg / 11 u / width 0.35 u, base shove dmg 10 / force 11.0, base revive 2.5 s, base room-clear heal 10% max HP.
+`baseHP=100`, base move 5.2 u/s, base interval 0.30 s, base beam 14 dmg / 11 u / width 0.35 u, base shove dmg 10 / force 11.0, base revive 2.5 s, base room-clear heal 15% max HP (tuned in `balance.ts`, F-059).
 
 | Boon | Rarity | Max tier | Modifiers at tier `t` |
 | --- | --- | --- | --- |
@@ -306,7 +306,7 @@ Team stats always shown; awards cosmetic.
 | **Hot Hands** | Common | 3 | `fireInterval = 0.30 / (1 + 0.12 × t)` |
 | **Long Reach** | Common | 2 | `rangeMult = 1 + 0.15 × t`; `widthMult = 1 + 0.10 × t` |
 | **Hearty Stew** | Common | 3 | `bonusMaxHp += 20 × t`; on each pick: every player's maxHp increases by 20 and every standing player heals 20 (cap maxHp); downed/out players' current HP unchanged |
-| **Second Helpings** | Common | 2 | `roomClearHealPct = 0.10 + 0.12 × t` |
+| **Second Helpings** | Common | 2 | `roomClearHealPct = 0.15 + 0.12 × t` |
 | **Big Boots** | Common | 2 | `moveSpeedMult = 1 + 0.10 × t`; base collision mass ×(1 + 0.30 × t) (brace then ×2.0) |
 | **Shoulder Pads** | Common | 2 | `shoveForceMult = 1 + 0.35 × t`; `shoveDamageMult = 1 + 0.50 × t` |
 | **Doorstop** | Common | 2 | `bracedDamageTakenMult = 1 − 0.20 × t` when braced ≥ 8 consecutive ticks (C2/C1 definition) |

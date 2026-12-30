@@ -981,7 +981,7 @@ describe("boss room integration", () => {
     expect(result.state.projectiles).toEqual([]);
     expect(result.state.boss).toBeNull();
     expect(result.state.stats.team.kills).toBe(1);
-    expect(result.state.players[0]?.actor.hp).toBe(60);
+    expect(result.state.players[0]?.actor.hp).toBe(65);
     expect(generateBoonOffer(result.state.seed, result.state.nodeId, "boss", {})).toEqual([]);
 
     room = result.state;

@@ -928,7 +928,7 @@ describe("elite rooms integrated with stepRoom", () => {
     expect(result.state.enemies).toEqual([]);
     expect(result.state.elite).toBeNull();
     expect(result.state.stats.team.kills).toBe(1);
-    expect(result.state.players[0]?.actor.hp).toBe(60); // 50 + 10% room-clear heal
+    expect(result.state.players[0]?.actor.hp).toBe(65); // 50 + 15% room-clear heal
     const offer = generateBoonOffer(result.state.seed, result.state.nodeId, "elite", {});
     expect(offer).toHaveLength(3);
     expect(new Set(offer).size).toBe(3);

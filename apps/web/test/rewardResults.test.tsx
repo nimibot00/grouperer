@@ -177,7 +177,7 @@ describe("reward vote", () => {
   it("renders cards, rarity, tier transitions, descriptions, flavor and clear note", () => {
     render(<RewardPage snapshot={rewardSnapshot()} send={vi.fn()} />);
     expect(screen.getByRole("heading", { name: /pick a shared boon/i })).toBeInTheDocument();
-    expect(screen.getByText(/standing grouperers heal 34% hp/i)).toBeInTheDocument();
+    expect(screen.getByText(/standing grouperers heal 39% hp/i)).toBeInTheDocument();
     expect(screen.getByText("Sharp Wick")).toBeInTheDocument();
     expect(screen.getByText("Twin Wick")).toBeInTheDocument();
     expect(screen.getByText("Sibling Rivalry")).toBeInTheDocument();
@@ -281,8 +281,8 @@ describe("results and awards", () => {
     expect(resultsBannerCopy(timeCap)).toBe("The night would not end.");
     expect(formatDuration(425_000)).toBe("7:05");
     expect(formatDuration(-5)).toBe("0:00");
-    expect(roomClearHealPct([])).toBe(10);
-    expect(roomClearNote([{ id: "second_helpings", tier: 1 }])).toContain("22%");
+    expect(roomClearHealPct([])).toBe(15);
+    expect(roomClearNote([{ id: "second_helpings", tier: 1 }])).toContain("27%");
   });
 
   it("renders results stats, boons, player cards and awards", () => {

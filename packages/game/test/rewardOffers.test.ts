@@ -256,8 +256,8 @@ describe("boon cards and descriptions", () => {
     expect(describeBoon("hearty_stew", 2)).toBe(
       "+40 max HP for everyone; picking heals standing allies 20 HP.",
     );
-    expect(describeBoon("second_helpings", 1)).toContain("22%");
-    expect(describeBoon("second_helpings", 2)).toContain("34%");
+    expect(describeBoon("second_helpings", 1)).toContain("27%");
+    expect(describeBoon("second_helpings", 2)).toContain("39%");
     expect(describeBoon("big_boots", 2)).toBe("Move speed ×1.20 (+20%); collision mass ×1.60.");
     expect(describeBoon("shoulder_pads", 1)).toBe(
       "Shove force ×1.35 (+35%); shove damage ×1.50 (+50%).",
@@ -284,7 +284,7 @@ describe("boon cards and descriptions", () => {
     const cards = BOON_IDS.map((id) => buildBoonCard(id, {}));
     expect(cards).toHaveLength(14);
     expect(cards.every((card) => card.nextTier === 1 && card.eligible)).toBe(true);
-    expect(hashValue(cards)).toBe("0d83fdee");
+    expect(hashValue(cards)).toBe("4c5e7bf7");
 
     // Nanny II × Twin II: center targets nearest enemy; beams fan 3 ways.
     const combo = computeTeamModifiers({ nanny_lantern: 2, twin_wick: 2 });

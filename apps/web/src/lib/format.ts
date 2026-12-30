@@ -10,7 +10,7 @@ export function formatDuration(ms: number): string {
 export function roomClearHealPct(boons: readonly BoonView[]): number {
   const boon = boons.find((item) => item.id === "second_helpings");
   const tier = boon === undefined ? 0 : Math.max(0, Math.min(2, Math.trunc(boon.tier)));
-  return Math.round((0.1 + 0.12 * tier) * 100);
+  return Math.round((0.15 + 0.12 * tier) * 100);
 }
 
 export function roomClearNote(boons: readonly BoonView[]): string {
