@@ -36,17 +36,28 @@
 
 | ID | Control | Tests / status |
 | --- | --- | --- |
-| SEC-AIM-01 | Server-authoritative hitscan, rewind clamp, fire rate, boons | `packages/game/test/hitscan.test.ts`, `fire.test.ts` (game layer); server boundary pending F-041 |
-| SEC-NET-01 | Movement/dash/collision authority | `packages/sim/test/*`, `packages/game/test/collision.test.ts` (sim/game); server boundary pending F-041 |
+| SEC-AIM-01 | Server-authoritative hitscan, rewind clamp, fire rate, boons | `packages/game/test/hitscan.test.ts`, `fire.test.ts`, `apps/server/test/integrationSec.test.ts` (rewound shots at 0/60/120/180 ms RTT, stale/future `viewTick` clamp, malformed input rejection) |
+| SEC-NET-01 | Movement/dash/collision authority | `packages/sim/test/*`, `packages/game/test/collision.test.ts`, `apps/server/test/fullRunIntegration.test.ts` (server-driven full run invariant/frame validation) |
 | SEC-NET-02 | Input queue/seq/rate limits | `apps/server/test/roomRunner.test.ts`, `securityLimits.test.ts` (input bucket, violations disconnect, command rate limit) |
-| SEC-RUN-01 | Server-owned map/votes/offers/seeds | `packages/game/test/runEngine.test.ts`, `rewardOffers.test.ts`; server wiring pending F-038/F-041 |
-| SEC-STATE-01 | Server-tick revives, puzzles, cooldowns, results | `packages/game/test/runeRoom.test.ts`, `emberRoom.test.ts`, `runEngine.test.ts`; server wiring pending F-041 |
-| SEC-AUTH-01 | No-session handshake reject, session replacement, host/member guards | `apps/server/test/socketAuth.test.ts`, `sessionHttp.test.ts`; host/member command guards pending F-034/F-036/F-041 |
+| SEC-RUN-01 | Server-owned map/votes/offers/seeds | `packages/game/test/runEngine.test.ts`, `rewardOffers.test.ts`, `apps/server/test/roomGateway.test.ts`, `runBinding.test.ts`, `fullRunIntegration.test.ts` (vote/phase guards, dedupe, rematch seed reset) |
+| SEC-STATE-01 | Server-tick revives, puzzles, cooldowns, results | `packages/game/test/runeRoom.test.ts`, `emberRoom.test.ts`, `runEngine.test.ts`, `apps/server/test/runBinding.test.ts`, `fullRunIntegration.test.ts` (deadlines/caps, full-run results) |
+| SEC-AUTH-01 | No-session handshake reject, session replacement, host/member guards | `apps/server/test/socketAuth.test.ts`, `sessionHttp.test.ts`, `roomGateway.test.ts`, `reconnectPhases.test.ts` |
 | SEC-CSWSH-01 | Origin allowlist on HTTP + handshake, cookie flags; CSP/headers | `sessionHttp.test.ts`, `socketAuth.test.ts`, `securityPrimitives.test.ts`, `httpHardening.test.ts` (CSP/security headers) |
-| SEC-DOS-01 | Frame/transport caps, rate limits, room/entity caps | `sessionHttp.test.ts`, `socketAuth.test.ts`, `securityLimits.test.ts` (session/input/command/join rate limits, active-room cap, 8 KB buffer close) |
+| SEC-DOS-01 | Frame/transport caps, rate limits, room/entity caps | `sessionHttp.test.ts`, `socketAuth.test.ts`, `securityLimits.test.ts` (session/input/command/join rate limits, active-room cap, 8 KB buffer close), `fullRunIntegration.test.ts` (frame/event/snapshot budgets) |
 | SEC-XSS-01 | Name validation, escaping, CSP | Protocol name validation tests (`packages/protocol/test/*`), `httpHardening.test.ts` CSP/static serving |
 | SEC-BOUNDARY-01 | Web never imports game/server | CI boundary check pending F-056 |
 | SEC-SUPPLY-01 | Frozen lockfile, production audit, pinned actions | `.github/workflows/ci.yml` |
+
+## Integration test tools
+
+- `apps/server/test/fullRunIntegration.test.ts`: 4-client Socket.IO full run (6 rooms, votes,
+  rewards, boss, results, rematch) with frame/event/snapshot validation.
+- `apps/server/test/reconnectPhases.test.ts`: reconnect across lobby, map, room
+  intro/active/cleared/failed, reward, and results.
+- `apps/server/test/integrationSec.test.ts`: seeded lag/loss simulator, hit registration under
+  0/60/120/180 ms RTT, and `viewTick` abuse clamps.
+- `apps/server/test/helpers/lagSimulator.ts`: deterministic `rttMs`/`jitterMs`/`dropRate`
+  delivery wrapper with injectable scheduling.
 
 ## Logging rules
 
