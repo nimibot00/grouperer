@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { Navigate, Route, Routes, useParams } from "react-router-dom";
 import { InvitePage, LandingPage } from "./app/JoinFlow.js";
 import { LobbyPage } from "./app/LobbyPage.js";
+import { MapPage } from "./app/MapPage.js";
 import { errorCopy } from "./lib/errors.js";
 import { connectGameSocket } from "./net/client.js";
 import { useNetState } from "./net/hooks.js";
@@ -20,6 +21,9 @@ function InviteRoute(): React.JSX.Element {
 function RoomGate({ snapshot }: { readonly snapshot: RoomSnapshot }): React.JSX.Element {
   if (snapshot.phase === "lobby") {
     return <LobbyPage snapshot={snapshot} />;
+  }
+  if (snapshot.phase === "map") {
+    return <MapPage snapshot={snapshot} />;
   }
   if (snapshot.phase === "room") {
     return (
