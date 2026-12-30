@@ -40,6 +40,12 @@ export function disconnectGameSocket(): void {
   }
 }
 
+export function sendInputFrame(frame: unknown): void {
+  const socket = activeSocket;
+  if (socket === null || !socket.connected) return;
+  socket.emit("input", frame);
+}
+
 export async function emitCommand<T = undefined>(
   name: string,
   payload: unknown = {},
