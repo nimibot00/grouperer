@@ -1,7 +1,12 @@
 import type { RoomSnapshot } from "@grouperer/protocol";
 import { useEffect, useRef, useState } from "react";
+import { attachAudio } from "../audio/attach.js";
+import { synthAudio } from "../audio/synth.js";
 import { RoomSession } from "../net/roomSession.js";
 import { appNetStore, type NetStore } from "../net/store.js";
+import { appSettings } from "../settings/settings.js";
+import { CombatPopups } from "../ui/CombatPopups.js";
+import { FxSystem } from "./fxSystem.js";
 import { RoomCanvas } from "./RoomCanvas.js";
 import { supportsWebGL2 } from "./webgl.js";
 
@@ -10,9 +15,13 @@ export interface GameSurfaceProps {
   readonly store?: NetStore;
 }
 
+function nowMs(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
 /**
- * Lazy-loaded room chunk: owns the per-room input/prediction session and R3F canvas.
- * Three.js/R3F stay out of the initial bundle through this dynamic import boundary.
+ * Lazy-loaded room chunk: owns the per-room input/prediction session, FX state, audio bridge
+ * and R3F canvas. Three.js/R3F stay out of the initial bundle through this dynamic import.
  */
 export default function GameSurface({
   snapshot,
@@ -22,7 +31,36 @@ export default function GameSurface({
   const sessionRef = useRef<RoomSession | null>(null);
   if (sessionRef.current === null) sessionRef.current = new RoomSession({ store });
   const session = sessionRef.current;
+  const fxRef = useRef<FxSystem | null>(null);
+  if (fxRef.current === null) {
+    const settings = appSettings.getState();
+    fxRef.current = new FxSystem({
+      reducedMotion: settings.reducedMotion,
+      showDamageNumbers: settings.showDamageNumbers && !settings.reducedMotion,
+    });
+  }
+  const fx = fxRef.current;
   const [webglOk] = useState(() => supportsWebGL2());
+
+  useEffect(() => {
+    const sync = (): void => {
+      const settings = appSettings.getState();
+      fx.setReducedMotion(settings.reducedMotion);
+      fx.setShowDamageNumbers(settings.showDamageNumbers && !settings.reducedMotion);
+      synthAudio.setMuted(settings.muted);
+    };
+    sync();
+    const unsubscribeSettings = appSettings.subscribe(sync);
+    const unsubscribeEvents = store.subscribeEvents((batch) => {
+      fx.handleEvents(batch, nowMs());
+    });
+    const detachAudio = attachAudio(store, synthAudio);
+    return () => {
+      unsubscribeSettings();
+      unsubscribeEvents();
+      detachAudio();
+    };
+  }, [fx, store]);
 
   useEffect(() => {
     if (!webglOk) return;
@@ -57,7 +95,10 @@ export default function GameSurface({
           Preparing the room…
         </div>
       ) : (
-        <RoomCanvas snapshot={snapshot} session={session} store={store} />
+        <>
+          <RoomCanvas snapshot={snapshot} session={session} store={store} fx={fx} />
+          <CombatPopups fx={fx} />
+        </>
       )}
     </div>
   );
