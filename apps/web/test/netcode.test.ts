@@ -135,6 +135,33 @@ describe("frame interpolation buffer", () => {
     expect(out.players[0]?.x).toBeCloseTo(6);
   });
 
+  it("interpolates enemy and projectile positions while using discrete lower-frame state", () => {
+    const buffer = new FrameBuffer();
+    const first = frameAt(0, 0, {
+      n: [[100, 1, 0, 0, 1, 0, 10, 10, 0, 7, 0]],
+      b: [[5, 1, 0, 0, 2, 0, 30]],
+      o: { k: "attack", wave: 1, wavesTotal: 1, alive: 1, pending: 0 },
+    });
+    const second = frameAt(1, 0.26, {
+      n: [[100, 1, 2, 4, 0, 1, 6, 10, 1, 0, 0]],
+      b: [[5, 1, 2, 2, 0, 2, 25]],
+      o: { k: "attack", wave: 2, wavesTotal: 2, alive: 1, pending: 0 },
+    });
+    buffer.push(first, 0);
+    buffer.push(second, 50);
+    const out = createSampledState();
+    expect(buffer.sample(60, out, 0.5)).toBe(true);
+    expect(out.enemyCount).toBe(1);
+    expect(out.enemies[0]).toMatchObject({ id: 100, kind: 1, hp: 10, fsm: 0, windup: 7 });
+    expect(out.enemies[0]?.x).toBeCloseTo(1);
+    expect(out.enemies[0]?.z).toBeCloseTo(2);
+    expect(out.projectileCount).toBe(1);
+    expect(out.projectiles[0]).toMatchObject({ id: 5, kind: 1, ttl: 30 });
+    expect(out.projectiles[0]?.x).toBeCloseTo(1);
+    expect(out.projectiles[0]?.z).toBeCloseTo(1);
+    expect(out.objective).toMatchObject({ wave: 1 });
+  });
+
   it("keeps 16 frames, ignores stale epochs and resets on a new epoch", () => {
     const buffer = new FrameBuffer();
     for (let tick = 0; tick < 20; tick += 1) buffer.push(frameAt(tick, tick), tick * 50);
