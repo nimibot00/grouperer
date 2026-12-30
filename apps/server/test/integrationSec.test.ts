@@ -148,14 +148,24 @@ async function setupActiveEnemy(clock?: ServerClock): Promise<{
   expect(await client.emitAck("room:create", { name: "Shooter" })).toEqual({ ok: true });
   const lobby = await snap;
   void lobby;
+  const room = running.handle.rooms.getRoomForSession(playerId);
+  if (room === undefined) throw new Error("missing room before start");
+  // Deterministic fixture seed avoids random room/layout seeds where no enemy crosses a clear line.
+  room.run = { ...room.run, presetSeed: "R9W4TC" };
   snap = client.nextSnapshot((s) => s.phase === "map");
   expect(await client.emitAck("game:start", {})).toEqual({ ok: true });
   const map = await snap;
   const vote = map.vote;
   if (vote === undefined) throw new Error("missing map vote");
+  const attackOption = vote.options.find(
+    (option) => map.map?.nodes.find((node) => node.id === option.id)?.type === "attack",
+  );
   const roomSnap = client.nextSnapshot((s) => s.phase === "room");
   expect(
-    await client.emitAck("vote:cast", { voteId: vote.id, option: vote.options[0]?.id ?? "" }),
+    await client.emitAck("vote:cast", {
+      voteId: vote.id,
+      option: attackOption?.id ?? vote.options[0]?.id ?? "",
+    }),
   ).toEqual({ ok: true });
   await roomSnap;
   const activeSnap = client.nextSnapshot((s) => s.roomMeta?.roomPhase === "active", 5000);
