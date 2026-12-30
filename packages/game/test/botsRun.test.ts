@@ -157,8 +157,8 @@ describe("full-run headless bots", () => {
       { seed: "K7M2QX", playerCount: 2, hash: "f7eb1b8e" },
       { seed: "R9W4TC", playerCount: 4, hash: "aab982f7" },
       { seed: "M3PX8Z", playerCount: 4, hash: "1c255aff" },
-      { seed: "H5N8VB", playerCount: 1, hash: "36dd395a" },
-      { seed: "E2E2FA", playerCount: 2, hash: "c5d19550" },
+      { seed: "H5N8VB", playerCount: 1, hash: "2b9bbff7" },
+      { seed: "E2E2FA", playerCount: 2, hash: "4eb42926" },
     ];
     for (const entry of cases) {
       expect(NAMED_SEEDS.some((named) => named.seed === entry.seed)).toBe(true);
@@ -199,12 +199,12 @@ describe("full-run headless bots", () => {
     }
     expect(victories + defeats + timeouts).toBe(200);
     expect(timeouts).toBe(0);
-    expect(victories).toBe(129);
-    expect(defeats).toBe(71);
+    expect(victories).toBe(132);
+    expect(defeats).toBe(68);
     expect(reasons).toEqual({
-      boss_defeated: 129,
-      hearth_destroyed: 40,
-      wipe: 31,
+      boss_defeated: 132,
+      hearth_destroyed: 42,
+      wipe: 26,
     });
     expect(maxTicks).toBe(3899);
     expect(maxFrameBytes).toBe(1145);

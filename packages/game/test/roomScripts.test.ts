@@ -440,7 +440,7 @@ describe("Attack room script", () => {
     expect(state.phase).toBe("cleared");
     expect(state.enemies).toEqual([]);
     expect(state.pendingSpawns).toEqual([]);
-    expect(state.players[0]?.actor.hp).toBe(60); // 50 + 10% of 100 on room clear
+    expect(state.players[0]?.actor.hp).toBe(65); // 50 + 15% of 100 on room clear
     expect(state.stats.team.kills).toBe(2);
     expect(state.stats.players[1]?.kills).toBe(2);
     expect(state.stats.players[1]?.damageDealt).toBeGreaterThanOrEqual(36);
@@ -568,7 +568,7 @@ describe("Defend room script and Hearth", () => {
     expect(events.some((e) => e.type === "spawn")).toBe(false);
     expect(events.some((e) => e.type === "spawn_telegraph")).toBe(true);
     expect(events.some((e) => e.type === "room_clear")).toBe(true);
-    expect(state.players.find((p) => p.id === 1)?.actor.hp).toBe(60);
+    expect(state.players.find((p) => p.id === 1)?.actor.hp).toBe(65);
     const revived = state.players.find((p) => p.id === 2);
     expect(revived?.actor.status).toBe("up");
     expect(revived?.actor.hp).toBe(35);
@@ -604,7 +604,7 @@ describe("Defend room script and Hearth", () => {
     });
     const recovered = applyRoomClearRecovery(state.players, layout, state.modifiers);
     const p1 = recovered.find((p) => p.id === 1);
-    expect(p1?.actor).toMatchObject({ hp: 81, maxHp: 140, status: "up" }); // round(140*0.22)=31
+    expect(p1?.actor).toMatchObject({ hp: 88, maxHp: 140, status: "up" }); // round(140*0.27)=38
     const p2 = recovered.find((p) => p.id === 2);
     expect(p2?.actor).toMatchObject({
       hp: 49, // round(140*0.35)

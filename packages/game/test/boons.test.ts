@@ -93,8 +93,8 @@ describe("computeTeamModifiers", () => {
     expectMods({ hearty_stew: 2 }, { bonusMaxHp: 40 });
     expectMods({ hearty_stew: 3 }, { bonusMaxHp: 60 });
 
-    expectMods({ second_helpings: 1 }, { roomClearHealPct: 0.22 });
-    expectMods({ second_helpings: 2 }, { roomClearHealPct: 0.34 });
+    expectMods({ second_helpings: 1 }, { roomClearHealPct: 0.27 });
+    expectMods({ second_helpings: 2 }, { roomClearHealPct: 0.39 });
 
     expectMods({ big_boots: 1 }, { moveSpeedMult: 1.1, massMult: 1.3 });
     expectMods({ big_boots: 2 }, { moveSpeedMult: 1.2, massMult: 1.6 });
@@ -144,7 +144,7 @@ describe("computeTeamModifiers", () => {
       friendlyFireEnabled: true,
       allyBeamDamagePct: 0.5,
       bonusMaxHp: 60,
-      roomClearHealPct: 0.34,
+      roomClearHealPct: 0.39,
       moveSpeedMult: 1.2,
       massMult: 1.6,
       shoveForceMult: 1.7,
@@ -209,8 +209,8 @@ describe("computeTeamModifiers", () => {
         expect(m.friendlyFireEnabled).toBe(m.allyBeamDamagePct > 0);
         expect(m.allyBeamDamagePct).toBeLessThanOrEqual(0.5);
         expect([0, 20, 40, 60]).toContain(m.bonusMaxHp);
-        expect(m.roomClearHealPct).toBeGreaterThanOrEqual(0.1 - 1e-12);
-        expect(m.roomClearHealPct).toBeLessThanOrEqual(0.34 + 1e-12);
+        expect(m.roomClearHealPct).toBeGreaterThanOrEqual(0.15 - 1e-12);
+        expect(m.roomClearHealPct).toBeLessThanOrEqual(0.39 + 1e-12);
         expect(m.moveSpeedMult).toBeGreaterThanOrEqual(1);
         expect(m.moveSpeedMult).toBeLessThanOrEqual(1.2 + 1e-12);
         expect(m.massMult).toBeGreaterThanOrEqual(1);

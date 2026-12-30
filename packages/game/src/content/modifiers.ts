@@ -2,6 +2,8 @@
  * Team-wide boon modifiers (C4 section 3). All gameplay reads these values instead of
  * checking boon ids directly. Built from owned boon tiers in the content module (F-018).
  */
+import { BASE_ROOM_CLEAR_HEAL_PCT } from "../balance.js";
+
 export interface TeamModifiers {
   readonly damageMult: number;
   readonly fireInterval: number;
@@ -36,7 +38,7 @@ export const NEUTRAL_TEAM_MODIFIERS: Readonly<TeamModifiers> = Object.freeze({
   friendlyFireEnabled: false,
   allyBeamDamagePct: 0,
   bonusMaxHp: 0,
-  roomClearHealPct: 0.1,
+  roomClearHealPct: BASE_ROOM_CLEAR_HEAL_PCT,
   moveSpeedMult: 1,
   massMult: 1,
   shoveForceMult: 1,
