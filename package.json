@@ -12,6 +12,10 @@
   "scripts": {
     "build": "tsc -b tsconfig.json && pnpm --filter @grouperer/web build",
     "build:e2e": "tsc -b tsconfig.json && pnpm --filter @grouperer/web build --mode e2e && node scripts/copy-e2e-axe.mjs",
+    "check:boundaries": "node scripts/check-boundaries.mjs",
+    "check:budgets": "node scripts/check-budgets.mjs",
+    "check:frame-budget": "node scripts/check-frame-budget.mjs",
+    "load:smoke": "node scripts/load-smoke.mjs",
     "commitlint": "commitlint",
     "dev": "pnpm -r --parallel --if-present run dev",
     "format": "biome format --write .",
@@ -29,7 +33,7 @@
     "test:watch": "vitest",
     "bots": "pnpm build && node scripts/bots.mjs",
     "typecheck": "tsc -b tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p apps/web/tsconfig.json",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:boundaries && pnpm check:budgets && pnpm check:frame-budget"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
