@@ -94,7 +94,8 @@ export const EmberTupleSchema = z.tuple([
 export const EmberObjectiveSchema = z.strictObject({
   k: z.literal("ember"),
   sockets: z.array(EmberSocketTupleSchema).min(1).max(3),
-  embers: z.array(EmberTupleSchema).min(1).max(3),
+  // Embers are discarded when an Ember Delivery room clears/fails (C6 §5), so 0 is valid.
+  embers: z.array(EmberTupleSchema).max(3),
 });
 
 export const EliteObjectiveSchema = z.strictObject({
