@@ -10,7 +10,7 @@
     "pnpm": ">=10.29.2 <11"
   },
   "scripts": {
-    "build": "tsc -b tsconfig.json",
+    "build": "tsc -b tsconfig.json && pnpm --filter @grouperer/web build",
     "commitlint": "commitlint",
     "dev": "pnpm -r --parallel --if-present run dev",
     "format": "biome format --write .",

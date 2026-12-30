@@ -7,7 +7,15 @@
     "declaration": false,
     "declarationMap": false,
     "sourceMap": false,
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
     "types": ["node"]
   },
-  "include": ["packages/*/test/**/*.ts", "apps/*/test/**/*.ts", "tests/**/*.ts", "vitest.config.ts"]
+  "include": [
+    "packages/*/test/**/*.ts",
+    "apps/*/test/**/*.ts",
+    "apps/*/test/**/*.tsx",
+    "tests/**/*.ts",
+    "vitest.config.ts"
+  ]
 }

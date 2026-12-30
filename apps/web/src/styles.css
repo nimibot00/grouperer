@@ -1,0 +1,71 @@
+@import "tailwindcss";
+
+@theme {
+  --color-night-950: #070a0f;
+  --color-night-900: #0d1117;
+  --color-night-800: #151c27;
+  --color-night-700: #223044;
+  --color-parchment-50: #f7f2e8;
+  --color-parchment-200: #e4d8bf;
+  --color-lantern-300: #ffd27a;
+  --color-lantern-400: #ffb347;
+  --color-lantern-500: #f08a24;
+  --color-teal-400: #4fd1c5;
+  --color-coral-400: #ff7a6b;
+  --color-gold-400: #f6c453;
+  --color-violet-400: #b794f4;
+  --color-hearth-400: #ff8a5b;
+  --color-danger-400: #ff6b6b;
+  --font-display: "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  font-family: var(--font-body);
+  background-color: var(--color-night-950);
+  color: var(--color-parchment-50);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow-x: hidden;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-lantern-300);
+  outline-offset: 2px;
+}
+
+@layer utilities {
+  .safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
+  .safe-bottom {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .safe-left {
+    padding-left: env(safe-area-inset-left);
+  }
+  .safe-right {
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
