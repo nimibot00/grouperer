@@ -74,6 +74,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   }
   const raw = parsed.data;
   const nodeEnv = raw.NODE_ENV;
+  if (nodeEnv === "production" && raw.LOG_LEVEL === "trace") {
+    throw new Error("LOG_LEVEL=trace is not allowed in production");
+  }
   const appOrigins = parseOrigins(raw.APP_ORIGINS, nodeEnv);
   const trustProxy = parseTrustProxy(raw.TRUST_PROXY);
   return {

@@ -4,6 +4,28 @@ All notable changes to Grouperer are documented in this file. The format is base
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- Override transitive `glob` to `15.0.14` (`@fastify/static`), clearing the moderate/low advisories;
+  CI and release audits now run at `--audit-level moderate`.
+- Reject `LOG_LEVEL=trace` in production; add `Cross-Origin-Opener-Policy: same-origin` and
+  `Cross-Origin-Resource-Policy: same-origin` headers.
+- Boot the CI container read-only with `--cap-drop ALL` and `no-new-privileges`; document the same
+  flags for deployment. Add Dependabot Docker updates.
+
+### Changed
+
+- Hash-cached `/assets/*` are served `immutable` for one year; HTML/SPA fallbacks stay `no-cache`.
+- `pnpm start` loads `.env` when present via `--env-file-if-exists`; added `.env.example`.
+- Enabled `strict-peer-dependencies`, `noImplicitReturns`, `allowUnreachableCode: false` and
+  `noUncheckedSideEffectImports`; Playwright forbids `.only` in CI.
+- Release workflow now runs the Playwright E2E suite before publishing.
+- Removed `user-scalable=no` from the viewport and added `touch-action: manipulation` on controls
+  so menus keep pinch zoom; added a self-hosted SVG favicon.
+- Fixed **B-024**: `RUN_CONFIG.startHp` now derives from `BASE_PLAYER_HP` (single source of truth).
+
 ## [0.1.0] - 2026-12-30
 
 First playable release: **Act Zero**, a complete 1–4 player co-op action roguelike run for the

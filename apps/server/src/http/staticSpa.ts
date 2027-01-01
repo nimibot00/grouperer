@@ -16,6 +16,14 @@ export function registerStaticSpa(app: FastifyInstance, staticDir: string | null
       root: staticDir,
       prefix: "/",
       cacheControl: false,
+      setHeaders(reply, filePath) {
+        const normalized = filePath.replaceAll("\\", "/");
+        if (normalized.includes("/assets/")) {
+          reply.header("Cache-Control", "public, max-age=31536000, immutable");
+        } else {
+          reply.header("Cache-Control", "no-cache");
+        }
+      },
     });
   }
 

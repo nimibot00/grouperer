@@ -21,7 +21,9 @@
 - HTTP hardening (F-040): `GET /healthz` returns `{"ok":true}` with no auth/details;
   built SPA assets and HTML fallback are served from `apps/web/dist` (never rewriting
   `/api/`, `/healthz`, `/socket.io/`), with CSP, nosniff, Referrer-Policy,
-  Permissions-Policy, `X-Frame-Options: DENY`, and HSTS outside development.
+  Permissions-Policy, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin`,
+  `Cross-Origin-Resource-Policy: same-origin`, and HSTS outside development. Hashed `/assets/`
+  are immutable-cached; HTML and SPA fallbacks are `no-cache`.
   `SIGINT`/`SIGTERM` run graceful shutdown that stops runners, disconnects sockets,
   and closes the HTTP server.
 - Socket.IO middleware rejects missing/invalid/expired session cookies and disallowed/missing
@@ -31,6 +33,22 @@
   command handlers.
 - `TRUST_PROXY` is strict (`false` unless explicitly `true`); `APP_ORIGINS` is required in
   production and parsed as normalized exact origins.
+
+### Config hardening review (2027-01)
+
+- **Dependency advisory fix:** `pnpm.overrides.glob = 15.0.14` replaces the vulnerable transitive
+  `glob` pulled by `@fastify/static`; CI and release audits now fail at `moderate` (previously
+  `high`). Dependabot also tracks Docker base-image updates.
+- **Production log guard:** `LOG_LEVEL=trace` is rejected at boot when `NODE_ENV=production`
+  (tested in `securityPrimitives.test.ts`); `.env.example` documents safe defaults and `pnpm start`
+  loads `.env` via `--env-file-if-exists`.
+- **Container runtime hardening:** CI boots the image with `--read-only --tmpfs /tmp
+  --cap-drop ALL --security-opt no-new-privileges`; deployment docs use the same flags.
+- **Release gate parity:** the tag release workflow now runs Playwright E2E in addition to
+  `pnpm verify`, load smoke and the container build.
+- **Browser hardening/usability:** `Cross-Origin-Opener-Policy` and
+  `Cross-Origin-Resource-Policy` headers added; viewport no longer disables pinch zoom; favicon is
+  self-hosted (no external requests).
 
 ### Hardening & release (M4)
 
@@ -70,7 +88,7 @@
 | SEC-DOS-01 | Frame/transport caps, rate limits, room/entity caps | `sessionHttp.test.ts`, `socketAuth.test.ts`, `securityLimits.test.ts` (session/input/command/join rate limits, active-room cap, 8 KB buffer close), `fullRunIntegration.test.ts` (frame/event/snapshot budgets) |
 | SEC-XSS-01 | Name validation, escaping, CSP | Protocol name validation tests (`packages/protocol/test/*`), `httpHardening.test.ts` CSP/static serving |
 | SEC-BOUNDARY-01 | Web never imports game/server | `scripts/check-boundaries.mjs` (runs in `pnpm verify`/CI; scans web package deps + source imports), Playwright lazy-chunk check (`tests/e2e/run.spec.ts`) |
-| SEC-SUPPLY-01 | Frozen lockfile, production audit, pinned actions, non-root container | `.github/workflows/ci.yml`, `Dockerfile`, `tests/tooling/dockerfile.test.ts` |
+| SEC-SUPPLY-01 | Frozen lockfile, production audit, pinned actions, non-root container, glob override | `.github/workflows/ci.yml`, `Dockerfile`, `tests/tooling/dockerfile.test.ts`, `tests/tooling/config.test.ts` |
 | SEC-E2E-01 | Guarded fast-balance profile and E2E hook not present in production | `apps/server/test/fastBalanceGuard.test.ts`, `packages/game/test/fastBalance.test.ts`, `scripts/check-budgets.mjs` |
 
 ## Integration test tools

@@ -54,6 +54,8 @@ describe("static SPA, health, headers and shutdown (F-040)", () => {
     expect(response.headers["referrer-policy"]).toBe("no-referrer");
     expect(response.headers["permissions-policy"]).toContain("camera=()");
     expect(response.headers["x-frame-options"]).toBe("DENY");
+    expect(response.headers["cross-origin-opener-policy"]).toBe("same-origin");
+    expect(response.headers["cross-origin-resource-policy"]).toBe("same-origin");
     expect(response.headers["strict-transport-security"]).toContain("max-age=31536000");
   });
 
@@ -89,12 +91,14 @@ describe("static SPA, health, headers and shutdown (F-040)", () => {
     expect(root.headers["content-type"]).toContain("text/html");
     expect(root.body).toContain("id=root");
     expect(root.headers["content-security-policy"]).toContain("default-src 'self'");
+    expect(root.headers["cache-control"]).toBe("no-cache");
 
     const asset = await handle.app.inject({ method: "GET", url: "/assets/app.js" });
     expect(asset.statusCode).toBe(200);
     expect(asset.headers["content-type"]).toContain("javascript");
     expect(asset.body).toContain("console.log");
     expect(asset.headers["x-content-type-options"]).toBe("nosniff");
+    expect(asset.headers["cache-control"]).toBe("public, max-age=31536000, immutable");
 
     const clientRoute = await handle.app.inject({
       method: "GET",

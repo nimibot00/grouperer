@@ -33,6 +33,8 @@ export function registerSecurityHeaders(app: FastifyInstance, config: AppConfig)
       "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     );
     reply.header("X-Frame-Options", "DENY");
+    reply.header("Cross-Origin-Opener-Policy", "same-origin");
+    reply.header("Cross-Origin-Resource-Policy", "same-origin");
     if (config.nodeEnv !== "development") {
       reply.header("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
     }

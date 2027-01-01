@@ -38,6 +38,7 @@ describe("release v0.1.0 metadata", () => {
     expect(workflow).toContain('tags:\n      - "v*"');
     expect(workflow).toContain("pnpm verify");
     expect(workflow).toContain("pnpm load:smoke");
+    expect(workflow).toContain("pnpm test:e2e");
     expect(workflow).toContain("docker build");
     expect(workflow).toContain("scripts/capture-release-notes.mjs");
     expect(workflow).toContain("gh release create");
