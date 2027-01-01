@@ -388,7 +388,10 @@ export function validateMap(map: MapSpec): string[] {
 
   for (let layerIndex = 0; layerIndex < MAP_LAYER_COUNT; layerIndex += 1) {
     const layerNodes = map.layers[layerIndex];
-    if (!layerNodes) continue;
+    if (!layerNodes) {
+      fail(`missing layer ${layerIndex + 1}`);
+      continue;
+    }
     const width = layerNodes.length;
     for (let col = 0; col < width; col += 1) {
       const node = layerNodes[col];
@@ -545,7 +548,7 @@ export function validateMap(map: MapSpec): string[] {
       }
     }
   }
-  const startIds = firstLayer.map((node) => node.id);
+  const startIds = firstLayer.flatMap((node) => (node ? [node.id] : []));
   const reachableForward = new Set<string>(startIds);
   const queue = [...startIds];
   while (queue.length > 0) {
@@ -584,12 +587,12 @@ export function validateMap(map: MapSpec): string[] {
   if (widths.slice(0, 4).every((w) => typeof w === "number" && w > 0)) {
     const grid: RoomType[][] = [];
     for (let layer = 0; layer < 4; layer += 1) {
-      grid.push((map.layers[layer] ?? []).map((node) => node.type));
+      grid.push((map.layers[layer] ?? []).flatMap((node) => (node ? [node.type] : [])));
     }
     if (!typeGridSatisfiesConstraints(widths, grid)) {
       fail("layer 1-4 type assignment violates path constraints");
     }
-    if (!(map.layers[0] ?? []).some((node) => node.type === "attack")) {
+    if (!(map.layers[0] ?? []).some((node) => node?.type === "attack")) {
       fail("layer 1 must contain at least one attack node");
     }
   }

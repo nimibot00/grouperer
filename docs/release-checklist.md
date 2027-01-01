@@ -17,7 +17,7 @@
 | 7 | Every room type reachable; every path has ≥1 Attack/Defend/Puzzle; 200 maps zero fallbacks | Generator 200-seed batch tests with zero unacceptable fallbacks | Met (automated) |
 | 8 | Reconnect within 60 s restores control in map/room/reward; host leaving never stalls | Server reconnect tests per phase + E2E reload mid-room/mid-vote + host handoff; 60 s grace tests | Met (automated) |
 | 9 | Zero high/critical security findings; every §5 control maps to an automated test | `docs/security.md` SEC mapping; full SEC suite; production audit clean in CI | Met (automated) |
-| 10 | `pnpm verify` green; `sim`/`game` ≥90% branch coverage; E2E, load smoke, container build, bundle budgets pass | `pnpm verify` (735 tests) enforces Vitest coverage thresholds (protocol ≥95% statements; sim/game ≥90% branches+lines; server ≥80% lines), E2E suite, `pnpm load:smoke`, CI `Container` job, bundle budgets (initial 137.9 KB ≤250 KB; game route 256.5 KB ≤700 KB) | Met |
+| 10 | `pnpm verify` green; `sim`/`game` ≥90% branch coverage; E2E, load smoke, container build, bundle budgets pass | `pnpm verify` (737 tests) enforces Vitest coverage thresholds (protocol ≥95% statements; sim/game ≥90% branches+lines; server ≥80% lines), E2E suite, `pnpm load:smoke`, CI `Container` job, bundle budgets (initial 137.9 KB ≤250 KB; game route 256.5 KB ≤700 KB) | Met |
 | 11 | Every `main` commit conventional/atomic/green; `v0.1.0` tagged; docs and ADRs complete | PR-only history with green Quality/Commit messages/E2E/Container checks; docs set + ADRs 0001–0007; tag + GitHub release created from this checklist | Met |
 
 ## 2. CI and quality gates (§6)

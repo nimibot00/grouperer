@@ -28,6 +28,8 @@ All notable changes to Grouperer are documented in this file. The format is base
 - Removed `user-scalable=no` from the viewport and added `touch-action: manipulation` on controls
   so menus keep pinch zoom; added a self-hosted SVG favicon.
 - Fixed **B-024**: `RUN_CONFIG.startHp` now derives from `BASE_PLAYER_HP` (single source of truth).
+- Fixed **B-025** (#135): `validateMap` and `validateEncounterSpec` now report sparse/missing
+  layers, waves and batches as validation errors instead of throwing or silently skipping them.
 
 ## [0.1.0] - 2026-12-30
 
