@@ -36,8 +36,9 @@ Exact rules and balance tables live in [`PLAN.md`](./PLAN.md),
 [`docs/generators.md`](./docs/generators.md). Design intent and playtest notes are in
 [`docs/game-design.md`](./docs/game-design.md); architecture in
 [`docs/architecture.md`](./docs/architecture.md); release notes in
-[`CHANGELOG.md`](./CHANGELOG.md) and the completed G-4 checklist in
-[`docs/release-checklist.md`](./docs/release-checklist.md).
+[`CHANGELOG.md`](./CHANGELOG.md), the completed G-4 checklist in
+[`docs/release-checklist.md`](./docs/release-checklist.md), and the 2027-01 whole-project review
+in [`docs/review-2027-01.md`](./docs/review-2027-01.md).
 
 | Lobby | Lantern map |
 | --- | --- |
@@ -83,7 +84,7 @@ operations.
 
 | Command | What it does |
 | --- | --- |
-| `pnpm verify` | **The gate:** format:check → lint → typecheck → test → build → boundary check → bundle budgets → 6 KB frame budget |
+| `pnpm verify` | **The gate:** format:check → lint → typecheck → test:coverage (enforces coverage thresholds) → build → boundary check → bundle budgets → 6 KB frame budget |
 | `pnpm test` | All Vitest unit/property/component/integration/tooling tests |
 | `pnpm test:sim` / `pnpm test:game` / `pnpm test:gen` / `pnpm test:runs` | Focused suites (sim, game, generator batches, 200-seed headless bot runs) |
 | `pnpm test:e2e` | Build E2E-mode web + Playwright Chromium suite against the guarded fast-balance test server |

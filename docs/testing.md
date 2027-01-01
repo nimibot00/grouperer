@@ -26,7 +26,7 @@
 | `pnpm check:boundaries` | Fail if web deps/source import `@grouperer/game`/server. |
 | `pnpm check:budgets` | Require production build; enforces initial JS ≤250 KB gzip, game route ≤700 KB gzip, no E2E assets. |
 | `pnpm check:frame-budget` | Runs deterministic 4-player headless run; asserts max frame bytes ≤6144 and no invariant violations. |
-| `pnpm verify` | format:check → lint → typecheck → test → build → boundaries → budgets → frame-budget. |
+| `pnpm verify` | format:check → lint → typecheck → test:coverage → build → boundaries → budgets → frame-budget. |
 
 ## 3. Determinism rules
 
@@ -40,8 +40,12 @@
 - UI tests that poll use explicit short intervals/fake timers and `act`/`waitFor`; timer-dependent
   assertions avoid real long sleeps. `apps/web/test/a11y.test.tsx` runs axe with jsdom layout
   checks disabled for contrast; Playwright runs real browser axe with color contrast enabled.
-- Coverage gates (PLAN §6): `sim`/`game` ≥90% branches/lines, server ≥80% lines, protocol ≥95%
-  statements. No global getter-chasing metric for visual client code.
+- Coverage gates (PLAN §1/#10, §6) are enforced by Vitest `coverage.thresholds` on
+  `pnpm test:coverage` (run inside `pnpm verify` and CI): protocol ≥95% statements, `sim` ≥90%
+  branches/lines, `game` ≥90% branches/lines, server ≥80% lines. Current measured baseline:
+  protocol 97.0% statements, sim 92.0% branches / 100% lines, game 90.1% branches / 97.6% lines,
+  server 93.0% lines. Web client coverage is reported but not gated (visual/R3F code is covered by
+  component, renderer and Playwright tests rather than a getter-chasing line metric).
 
 ## 4. Test harness & helpers
 

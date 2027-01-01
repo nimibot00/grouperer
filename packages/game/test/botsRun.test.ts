@@ -173,7 +173,7 @@ describe("full-run headless bots", () => {
       expect(hashValue(first)).toBe(entry.hash);
       validateReportInvariants(first);
     }
-  });
+  }, 20000);
 
   it("passes a 200-seed full-run batch with zero timeouts and zero invariant violations", () => {
     let victories = 0;

@@ -22,7 +22,7 @@ describe("quality gate", () => {
       "pnpm format:check",
       "pnpm lint",
       "pnpm typecheck",
-      "pnpm test",
+      "pnpm test:coverage",
       "pnpm build",
       "pnpm check:boundaries",
       "pnpm check:budgets",

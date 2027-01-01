@@ -17,6 +17,9 @@ All notable changes to Grouperer are documented in this file. The format is base
 
 ### Changed
 
+- `pnpm verify` now runs `pnpm test:coverage` and enforces the PLAN coverage gates (protocol ≥95%
+  statements; sim/game ≥90% branches+lines; server ≥80% lines); game branch coverage raised to
+  90.1% with 25 added unit tests. Added `docs/review-2027-01.md` review findings.
 - Hash-cached `/assets/*` are served `immutable` for one year; HTML/SPA fallbacks stay `no-cache`.
 - `pnpm start` loads `.env` when present via `--env-file-if-exists`; added `.env.example`.
 - Enabled `strict-peer-dependencies`, `noImplicitReturns`, `allowUnreachableCode: false` and
