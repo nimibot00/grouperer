@@ -506,7 +506,10 @@ export function validateEncounterSpec(
     }
     for (let w = 0; w < encounter.waves.length; w += 1) {
       const wave = encounter.waves[w];
-      if (!wave) continue;
+      if (!wave) {
+        fail(`wave ${w} is missing`);
+        continue;
+      }
       if (wave.waveIndex !== w) fail(`wave ${w} has wrong waveIndex ${wave.waveIndex}`);
       if (wave.batches.length === 0) fail(`wave ${w} has no batches`);
       let totalThreat = 0;
@@ -514,7 +517,10 @@ export function validateEncounterSpec(
       let basePortal: number | null = null;
       for (let k = 0; k < wave.batches.length; k += 1) {
         const batch = wave.batches[k];
-        if (!batch) continue;
+        if (!batch) {
+          fail(`wave ${w} batch ${k} is missing`);
+          continue;
+        }
         validateBatchBasics(batch, portalCount, fail);
         if (packSize(batch.enemies) > ATTACK_ROOM_CONFIG.maxBatchSize) {
           fail(`wave ${w} batch ${k} exceeds ${ATTACK_ROOM_CONFIG.maxBatchSize} enemies`);
@@ -548,6 +554,7 @@ export function validateEncounterSpec(
         bulwark: 0,
       };
       for (const batch of wave.batches) {
+        if (!batch) continue;
         for (const kind of PACK_BATCH_ORDER) totals[kind] += batch.enemies[kind];
       }
       if (waveBudget >= 6 && depth >= 2 && totals.spitter < 1) {
@@ -583,7 +590,10 @@ export function validateEncounterSpec(
     let previousFocus: "hearth" | "players" | null = null;
     for (let i = 0; i < encounter.batches.length; i += 1) {
       const batch = encounter.batches[i];
-      if (!batch) continue;
+      if (!batch) {
+        fail(`batch ${i} is missing`);
+        continue;
+      }
       validateBatchBasics(batch, portalCount, fail);
       if (batch.focus !== "hearth" && batch.focus !== "players") fail(`invalid focus`);
       if (batch.focus === "hearth") hearthCount += 1;
@@ -629,7 +639,10 @@ export function validateEncounterSpec(
   let totalSpitter = 0;
   for (let k = 0; k < encounter.batches.length; k += 1) {
     const batch = encounter.batches[k];
-    if (!batch) continue;
+    if (!batch) {
+      fail(`batch ${k} is missing`);
+      continue;
+    }
     validateBatchBasics(batch, portalCount, fail);
     if (packSize(batch.enemies) > PUZZLE_HARASSMENT_CONFIG.maxBatchSize) {
       fail(`puzzle batch ${k} exceeds ${PUZZLE_HARASSMENT_CONFIG.maxBatchSize} enemies`);
