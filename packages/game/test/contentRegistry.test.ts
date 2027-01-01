@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   ACTOR_STATS,
   ATTACK_ROOM_CONFIG,
+  BASE_PLAYER_HP,
   BIG_BULLY_CONFIG,
   BIG_ROLLER_CONFIG,
   BOON_DEFINITIONS,
@@ -30,6 +31,7 @@ import {
   PUZZLE_HARASS_CONFIG,
   PUZZLE_HARASSMENT_CONFIG,
   ROOM_TIMINGS,
+  RUN_CONFIG,
   RUNE_PLACEMENT,
   RUNE_RELAY_CONFIG,
   runePadCount,
@@ -42,6 +44,11 @@ import {
 } from "../src/index.js";
 
 describe("global caps and timings", () => {
+  it("derives run starting HP from the single balance.ts player base (B-024)", () => {
+    expect(RUN_CONFIG.startHp).toBe(BASE_PLAYER_HP);
+    expect(ACTOR_STATS.player.maxHp).toBe(BASE_PLAYER_HP);
+  });
+
   it("matches C6 §1 global caps and C3/C6 room timings", () => {
     expect(GLOBAL_CAPS).toEqual({
       maxPlayers: 4,

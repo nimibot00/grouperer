@@ -1,4 +1,5 @@
 import type { PlayerStats } from "@grouperer/protocol";
+import { BASE_PLAYER_HP } from "../balance.js";
 
 /** Run lifecycle timings and caps (C3 §3-4). All deadlines are server epoch ms. */
 export const RUN_CONFIG = Object.freeze({
@@ -11,7 +12,7 @@ export const RUN_CONFIG = Object.freeze({
   runHardCapMs: 45 * 60 * 1000,
   emptyRoomExpireMs: 60_000,
   maxPlayers: 4,
-  startHp: 100,
+  startHp: BASE_PLAYER_HP,
   boonPickMax: 5,
 });
 
