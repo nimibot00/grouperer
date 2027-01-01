@@ -145,6 +145,24 @@ describe("loadConfig environment validation", () => {
     expect(tuned.logLevel).toBe("warn");
   });
 
+  it("rejects LOG_LEVEL=trace in production while keeping it available elsewhere", () => {
+    expect(() =>
+      loadConfig({
+        NODE_ENV: "production",
+        APP_ORIGINS: "https://app.example.com",
+        LOG_LEVEL: "trace",
+      }),
+    ).toThrow(/LOG_LEVEL/);
+    expect(
+      loadConfig({
+        NODE_ENV: "production",
+        APP_ORIGINS: "https://app.example.com",
+        LOG_LEVEL: "debug",
+      }).logLevel,
+    ).toBe("debug");
+    expect(loadConfig({ NODE_ENV: "development", LOG_LEVEL: "trace" }).logLevel).toBe("trace");
+  });
+
   it("rejects invalid origins, trust proxy, and ports", () => {
     expect(() =>
       loadConfig({ NODE_ENV: "test", APP_ORIGINS: "https://ok.example.com,not-an-origin" }),

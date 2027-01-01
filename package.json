@@ -23,7 +23,7 @@
     "format:check": "biome format .",
     "hooks:install": "simple-git-hooks",
     "lint": "biome check .",
-    "start": "node apps/server/dist/main.js",
+    "start": "node --env-file-if-exists=.env apps/server/dist/main.js",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "pnpm build:e2e && playwright test",
@@ -51,5 +51,10 @@
   },
   "simple-git-hooks": {
     "pre-commit": "node_modules/.bin/biome check --staged --no-errors-on-unmatched"
+  },
+  "pnpm": {
+    "overrides": {
+      "glob": "15.0.14"
+    }
   }
 }

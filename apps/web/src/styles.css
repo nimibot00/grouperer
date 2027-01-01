@@ -106,10 +106,16 @@ html.reduced-motion *::after {
   }
 }
 
-/* Menus remain usable down to 320 px without horizontal scrolling. */
-@media (max-width: 360px) {
-  button,
-  input {
-    touch-action: manipulation;
-  }
+/* Menus remain usable down to 320 px without horizontal scrolling; pinch zoom stays enabled. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  touch-action: manipulation;
 }

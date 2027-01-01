@@ -36,4 +36,12 @@ describe("quality gate", () => {
     expect(rootPackage.scripts?.["load:smoke"]).toBe("node scripts/load-smoke.mjs");
     expect(rootPackage.scripts?.["test:e2e"]).toBe("pnpm build:e2e && playwright test");
   });
+
+  it("boots the container read-only with dropped capabilities in CI and audits moderate advisories", () => {
+    const ci = readFileSync(new URL("../../.github/workflows/ci.yml", import.meta.url), "utf8");
+    expect(ci).toContain("pnpm audit --prod --audit-level moderate");
+    expect(ci).toContain("--read-only --tmpfs /tmp");
+    expect(ci).toContain("--cap-drop ALL");
+    expect(ci).toContain("--security-opt no-new-privileges");
+  });
 });
