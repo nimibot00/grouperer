@@ -53,4 +53,14 @@ describe("project configuration hardening", () => {
     expect(read("playwright.config.ts")).toContain("forbidOnly: Boolean(process.env.CI)");
     expect(read(".github/dependabot.yml")).toContain('package-ecosystem: "docker"');
   });
+
+  it("enforces the PLAN coverage gates in Vitest and pnpm verify", () => {
+    const vitest = read("vitest.config.ts");
+    expect(vitest).toContain("thresholds:");
+    expect(vitest).toContain('"packages/protocol/src/**": { statements: 95 }');
+    expect(vitest).toContain('"packages/sim/src/**": { branches: 90, lines: 90 }');
+    expect(vitest).toContain('"packages/game/src/**": { branches: 90, lines: 90 }');
+    expect(vitest).toContain('"apps/server/src/**": { lines: 80 }');
+    expect(read("package.json")).toContain("pnpm test:coverage");
+  });
 });

@@ -28,6 +28,13 @@ export default defineConfig({
       reportsDirectory: "coverage",
       include: ["packages/*/src/**/*.ts", "apps/*/src/**/*.ts", "apps/*/src/**/*.tsx"],
       exclude: ["**/*.test.ts", "**/dist/**", "**/node_modules/**"],
+      // PLAN §1/#10 and §6 coverage gates, enforced by `pnpm test:coverage` (in verify/CI).
+      thresholds: {
+        "packages/protocol/src/**": { statements: 95 },
+        "packages/sim/src/**": { branches: 90, lines: 90 },
+        "packages/game/src/**": { branches: 90, lines: 90 },
+        "apps/server/src/**": { lines: 80 },
+      },
     },
   },
 });

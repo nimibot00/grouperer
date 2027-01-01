@@ -34,7 +34,7 @@
     "test:watch": "vitest",
     "bots": "pnpm build && node scripts/bots.mjs",
     "typecheck": "tsc -b tsconfig.json && tsc --noEmit -p tsconfig.test.json && tsc --noEmit -p apps/web/tsconfig.json",
-    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:boundaries && pnpm check:budgets && pnpm check:frame-budget"
+    "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test:coverage && pnpm build && pnpm check:boundaries && pnpm check:budgets && pnpm check:frame-budget"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

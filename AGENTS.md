@@ -21,7 +21,7 @@ Prerequisites: **Node 26.15.1** (`.nvmrc`; CI reads it) and **pnpm 10.29.2** (`p
 | Command | Purpose |
 | --- | --- |
 | `pnpm install` | Install workspace deps from the lockfile; installs local Git hooks. |
-| `pnpm verify` | **The gate:** format:check → lint → typecheck → test → build → boundary check → bundle budgets → 6 KB frame budget. Run before every commit/PR. |
+| `pnpm verify` | **The gate:** format:check → lint → typecheck → test:coverage (enforces C8/PLAN coverage thresholds) → build → boundary check → bundle budgets → 6 KB frame budget. Run before every commit/PR. |
 | `pnpm test` | All Vitest unit/component/integration/tooling tests. |
 | `pnpm test:sim` / `pnpm test:game` | Focused Vitest runs for `packages/sim` / `packages/game`. |
 | `pnpm test:gen` | Generator batch tests (200-seed/50-seed batches). |
